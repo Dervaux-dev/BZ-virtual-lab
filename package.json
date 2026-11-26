@@ -6,8 +6,14 @@
     "apps/*"
   ],
   "scripts": {
+    "start": "npm start --workspace=@bz/mobile",
+    "mobile": "npm start --workspace=@bz/mobile",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

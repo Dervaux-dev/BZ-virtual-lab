@@ -9,9 +9,9 @@ import {
 import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { LanguageSwitcher } from '../src/components/LanguageSwitcher'
-import { useCatalog } from '../src/store/catalog'
-import { useSession } from '../src/store/session'
+import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { useCatalog } from '../store/catalog'
+import { useSession } from '../store/session'
 
 export default function SubjectsScreen() {
   const { t } = useTranslation()

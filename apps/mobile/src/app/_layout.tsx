@@ -2,8 +2,8 @@ import React, { useEffect } from 'react'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import '../src/i18n'
-import { useSession } from '../src/store/session'
+import '../i18n'
+import { useSession } from '../store/session'
 
 export default function RootLayout() {
   const hydrate = useSession((state) => state.hydrate)
@@ -27,6 +27,7 @@ export default function RootLayout() {
         <Stack.Screen name="subjects" />
         <Stack.Screen name="lab/[subject]" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="periodic" options={{ presentation: 'modal' }} />
       </Stack>
     </SafeAreaProvider>
   )

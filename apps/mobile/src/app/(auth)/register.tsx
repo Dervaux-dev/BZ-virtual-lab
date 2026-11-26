@@ -13,8 +13,8 @@ import {
 import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { LanguageSwitcher } from '../../src/components/LanguageSwitcher'
-import { useSession } from '../../src/store/session'
+import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { useSession } from '../../store/session'
 
 export default function RegisterScreen() {
   const { t } = useTranslation()
