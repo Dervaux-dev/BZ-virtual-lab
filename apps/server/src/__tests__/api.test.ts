@@ -1,17 +1,23 @@
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { app } from '../app'
+import { env } from '../config/env'
+import { getStore } from '../store'
 
 function uniqueEmail(): string {
   return `student-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.com`
 }
 
 async function registerUser() {
+  const schoolCode = await getStore().schoolCodes.create(
+    'Test School',
+    `BZ-TEST-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+  )
   const response = await request(app).post('/api/auth/register').send({
     name: 'Test Student',
     email: uniqueEmail(),
     password: 'secret123',
-    subjects: ['chemistry'],
+    schoolCode: schoolCode.code,
   })
   return response
 }
@@ -66,9 +72,11 @@ describe('auth', () => {
       name: 'Aline',
       email,
       password: 'secret123',
+      role: 'admin',
     })
     expect(registered.status).toBe(201)
     expect(registered.body.data.user.email).toBe(email)
+    expect(registered.body.data.user.role).toBe('student')
     expect(registered.body.data.token).toBeTruthy()
 
     const loggedIn = await request(app).post('/api/auth/login').send({ email, password: 'secret123' })
@@ -97,9 +105,111 @@ describe('auth', () => {
     const response = await request(app).get('/api/auth/me')
     expect(response.status).toBe(401)
   })
+
+  it('grants access for active school codes and rejects invalid ones', async () => {
+    const schoolCode = await getStore().schoolCodes.create('Kigali School', 'KGL-STUDENT-CODE')
+    const registered = await request(app).post('/api/auth/register').send({
+      name: 'School Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+      schoolCode: schoolCode.code.toLowerCase(),
+    })
+    expect(registered.status).toBe(201)
+
+    const status = await request(app)
+      .get('/api/billing/status')
+      .set('Authorization', `Bearer ${registered.body.data.token}`)
+    expect(status.body.data).toMatchObject({
+      hasAccess: true,
+      method: 'school',
+      schoolName: 'Kigali School',
+    })
+
+    const secondStudent = await request(app).post('/api/auth/register').send({
+      name: 'Another Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+    })
+    const applied = await request(app)
+      .post('/api/billing/school-code')
+      .set('Authorization', `Bearer ${secondStudent.body.data.token}`)
+      .send({ code: schoolCode.code.toLowerCase() })
+    expect(applied.status).toBe(200)
+    expect(applied.body.data.hasAccess).toBe(true)
+
+    await getStore().schoolCodes.deactivate(schoolCode.id)
+    const revoked = await request(app)
+      .get('/api/billing/status')
+      .set('Authorization', `Bearer ${registered.body.data.token}`)
+    expect(revoked.body.data.hasAccess).toBe(false)
+
+    const invalid = await request(app).post('/api/auth/register').send({
+      name: 'No Code Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+      schoolCode: 'NOT-A-REAL-CODE',
+    })
+    expect(invalid.status).toBe(400)
+    expect(invalid.body.error.code).toBe('INVALID_SCHOOL_CODE')
+  })
+
+  it('requires school administrator authentication to create codes', async () => {
+    const previousKey = env.schoolAdminApiKey
+    env.schoolAdminApiKey = 'test-admin-key'
+    try {
+      const unauthorized = await request(app)
+        .post('/api/billing/admin/school-codes')
+        .send({ schoolName: 'Kigali School' })
+      expect(unauthorized.status).toBe(401)
+
+      const created = await request(app)
+        .post('/api/billing/admin/school-codes')
+        .set('X-School-Admin-Key', 'test-admin-key')
+        .send({ schoolName: 'Kigali School' })
+      expect(created.status).toBe(201)
+      expect(created.body.data.code).toMatch(/^BZ-[A-F0-9]{24}$/)
+      expect(created.body.data.schoolName).toBe('Kigali School')
+    } finally {
+      env.schoolAdminApiKey = previousKey
+    }
+  })
+
+  it('activates a month only once when a payment is confirmed', async () => {
+    const registered = await request(app).post('/api/auth/register').send({
+      name: 'Paid Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+    })
+    const userId = registered.body.data.user.id as string
+    const payment = await getStore().payments.create(userId, 'mtn', '250781234567')
+
+    const first = await getStore().payments.complete(payment.id)
+    const second = await getStore().payments.complete(payment.id)
+    expect(first?.payment.status).toBe('successful')
+    expect(second?.paidUntil).toBe(first?.paidUntil)
+
+    const status = await request(app)
+      .get('/api/billing/status')
+      .set('Authorization', `Bearer ${registered.body.data.token}`)
+    expect(status.body.data.hasAccess).toBe(true)
+    expect(status.body.data.method).toBe('subscription')
+  })
 })
 
 describe('experiments', () => {
+  it('blocks server-backed labs without a school code or paid subscription', async () => {
+    const registered = await request(app).post('/api/auth/register').send({
+      name: 'Unpaid Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+    })
+    const response = await request(app)
+      .get('/api/experiments')
+      .set('Authorization', `Bearer ${registered.body.data.token}`)
+    expect(response.status).toBe(402)
+    expect(response.body.error.code).toBe('SUBSCRIPTION_REQUIRED')
+  })
+
   it('creates, lists, updates and deletes an experiment', async () => {
     const registered = await registerUser()
     const token = registered.body.data.token as string

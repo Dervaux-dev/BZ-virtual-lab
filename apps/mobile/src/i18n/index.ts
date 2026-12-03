@@ -1,4 +1,5 @@
-import i18n from 'i18next'
+import 'intl-pluralrules'
+import { createInstance } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { en, fr, rw } from '@bz/core'
 
@@ -9,7 +10,9 @@ export const resources = {
   rw: { translation: rw },
 } as const
 
-void i18n.use(initReactI18next).init({
+const instance = createInstance()
+
+void instance.use(initReactI18next).init({
   resources,
   lng: 'en',
   fallbackLng: 'en',
@@ -18,4 +21,4 @@ void i18n.use(initReactI18next).init({
   },
 })
 
-export default i18n
+export default instance

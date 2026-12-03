@@ -12,9 +12,9 @@ body,
 
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: #eef2ef;
-  color: #0b3d2c;
+  font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: #f4f5ff;
+  color: #172554;
 }
 
 * {

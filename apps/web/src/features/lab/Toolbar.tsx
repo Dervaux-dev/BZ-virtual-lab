@@ -4,14 +4,13 @@ import { useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { api, ApiError } from '../../lib/api'
 import type { Experiment, Subject } from '../../lib/types'
-import { runSimulation } from '../../simulation'
-import { useCatalog } from '../../store/catalog'
 import { useExperiment } from '../../store/experiment'
+import { useRenderMode } from '../../store/renderMode'
 import { useSession } from '../../store/session'
 import { PeriodicTable } from './PeriodicTable'
 
 const buttonClass =
-  'rounded border border-[#2f6b45] px-2.5 py-1 text-xs font-semibold text-[#dff0e6] transition hover:bg-[#12503a] disabled:cursor-not-allowed disabled:opacity-40'
+  'rounded-lg border border-[#cbd2f7] px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -29,13 +28,14 @@ export function Toolbar({ subject }: { subject: Subject }) {
   const newExperiment = useExperiment((state) => state.newExperiment)
   const loadExperiment = useExperiment((state) => state.loadExperiment)
   const markSaved = useExperiment((state) => state.markSaved)
-  const setResults = useExperiment((state) => state.setResults)
-  const selectItem = useExperiment((state) => state.selectItem)
+  const renderMode = useRenderMode((state) => state.mode)
+  const toggleRenderMode = useRenderMode((state) => state.toggleMode)
 
-  const catalogTypes = useCatalog((state) => state.itemsBySubject[subject])
   const user = useSession((state) => state.user)
+  const isGuest = useSession((state) => state.isGuest)
   const logout = useSession((state) => state.logout)
   const chemistry = subject === 'chemistry'
+  const physicsDashboard = subject === 'physics'
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [open, setOpen] = useState(false)
@@ -69,28 +69,6 @@ export function Toolbar({ subject }: { subject: Subject }) {
     }
   }
 
-  const handleRun = (): void => {
-    const typeMap = Object.fromEntries((catalogTypes ?? []).map((type) => [type.id, type]))
-    const now = new Date().toISOString()
-    const experiment: Experiment = {
-      id: id ?? 'unsaved',
-      ownerId: user?.id ?? '',
-      name,
-      subject,
-      items,
-      connections,
-      createdAt: now,
-      updatedAt: now,
-    }
-    setResults(runSimulation(experiment, typeMap))
-  }
-
-  const handleReset = (): void => {
-    setResults(null)
-    selectItem(null)
-    setZoom(1)
-  }
-
   const openExperiments = async (): Promise<void> => {
     setOpen(true)
     setOpenError(null)
@@ -113,57 +91,54 @@ export function Toolbar({ subject }: { subject: Subject }) {
   }
 
   return (
-    <header className={`shrink-0 px-3 py-2 text-white ${chemistry ? 'bg-gradient-to-r from-[#0b1c42] via-[#123b78] to-[#1d4ed8]' : 'bg-[#0b3d2c]'}`}>
+    <header className={`shrink-0 px-3 py-2 text-white ${physicsDashboard ? 'bg-[#422006]' : chemistry ? 'bg-gradient-to-r from-[#6268d9] via-[#5359c4] to-[#767cf0]' : 'bg-[#6268d9]'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => navigate('/subjects')}
           title={t('subjects.title')}
-          className={chemistry ? toolbarButtonClass : 'rounded border border-[#2f6b45] px-2 py-1 text-sm font-bold text-[#cfe9da] hover:bg-[#12503a]'}
+          className="rounded-lg border border-[#cbd2f7] px-2 py-1 text-sm font-bold text-white hover:bg-white/10"
         >
           ←
         </button>
 
         <span
-          className={`hidden text-[10px] font-semibold uppercase tracking-[0.25em] sm:inline ${chemistry ? 'text-cyan-200' : 'text-[#9fd3b4]'}`}
+          className={`${physicsDashboard ? 'inline text-[10px] font-semibold uppercase tracking-[0.2em] text-yellow-300' : `hidden text-[10px] font-semibold uppercase tracking-[0.25em] sm:inline ${chemistry ? 'text-cyan-200' : 'text-[#9fd3b4]'}`}`}
         >
-          {t('app.name')}
+          {physicsDashboard ? 'BZ LAB' : t('app.name')}
         </span>
+        {physicsDashboard && (
+          <span className="text-sm font-bold text-white">{t('subjects.physics')}</span>
+        )}
 
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-label={t('toolbar.untitled')}
-          className={`w-40 rounded border px-2 py-1 text-sm text-white outline-none sm:w-56 ${chemistry ? 'border-blue-500 bg-blue-950/40 focus:border-cyan-300' : 'border-[#2f6b45] bg-[#12503a] focus:border-[#9fd3b4]'}`}
+          className={`${physicsDashboard ? 'w-32 shrink-0 sm:w-56' : 'w-40 sm:w-56'} rounded-lg border px-2 py-1 text-sm text-white outline-none ${chemistry ? 'border-[#cbd2f7] bg-white/10 focus:border-white' : 'border-[#cbd2f7] bg-white/10 focus:border-white'}`}
         />
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button type="button" className={toolbarButtonClass} onClick={handleNew}>
             {t('toolbar.new')}
           </button>
-          <button type="button" className={toolbarButtonClass} onClick={() => void openExperiments()}>
+          <button
+            type="button"
+            className={toolbarButtonClass}
+            onClick={() => void openExperiments()}
+            disabled={isGuest}
+            title={isGuest ? t('billing.guestNoSave') : undefined}
+          >
             {t('toolbar.open')}
           </button>
           <button
             type="button"
             className={toolbarButtonClass}
             onClick={() => void handleSave()}
-            disabled={saveStatus === 'saving'}
+            disabled={isGuest || saveStatus === 'saving'}
+            title={isGuest ? t('billing.guestNoSave') : undefined}
           >
             {saveStatus === 'saving' ? t('toolbar.saving') : t('toolbar.save')}
-          </button>
-          <button
-            type="button"
-            onClick={handleRun}
-            className={`rounded px-2.5 py-1 text-xs font-bold transition ${chemistry ? 'bg-cyan-300 text-blue-950 hover:bg-cyan-200' : 'bg-[#ffd400] text-[#0b3d2c] hover:bg-[#e6bf00]'}`}
-          >
-            {t('toolbar.run')}
-          </button>
-          <button type="button" className={toolbarButtonClass} disabled title={t('toolbar.stopHint')}>
-            {t('toolbar.stop')}
-          </button>
-          <button type="button" className={toolbarButtonClass} onClick={handleReset}>
-            {t('toolbar.reset')}
           </button>
           {chemistry && (
             <button
@@ -176,7 +151,7 @@ export function Toolbar({ subject }: { subject: Subject }) {
           )}
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className={`${physicsDashboard ? 'w-full justify-end sm:ml-auto sm:w-auto' : 'ml-auto'} flex flex-wrap items-center gap-2`}>
           {saveStatus === 'saved' && (
             <span className={`text-[11px] font-semibold ${chemistry ? 'text-cyan-200' : 'text-[#9fd3b4]'}`}>{t('toolbar.saved')}</span>
           )}
@@ -204,7 +179,16 @@ export function Toolbar({ subject }: { subject: Subject }) {
             </button>
           </div>
 
-          {chemistry ? <LanguageSwitcher variant="blue" /> : <LanguageSwitcher dark />}
+          {!physicsDashboard && <button
+            type="button"
+            className={toolbarButtonClass}
+            title={t('toolbar.renderMode')}
+            onClick={toggleRenderMode}
+          >
+            {renderMode === '3d' ? t('toolbar.mode3d') : t('toolbar.mode2d')}
+          </button>}
+
+          {!physicsDashboard && (chemistry ? <LanguageSwitcher variant="blue" /> : <LanguageSwitcher dark />)}
 
           {user && (
             <span className={`hidden text-[11px] md:inline ${chemistry ? 'text-blue-100' : 'text-[#cfe9da]'}`}>

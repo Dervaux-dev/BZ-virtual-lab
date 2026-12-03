@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)/login" />
         <Stack.Screen name="(auth)/register" />
+        <Stack.Screen name="subscribe" />
         <Stack.Screen name="subjects" />
         <Stack.Screen name="lab/[subject]" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />

@@ -1,10 +1,12 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Group, Layer, Line, Rect, Stage, Text } from 'react-konva'
+import { LIQUID_COLORS, liquidLevelFromProps } from '@bz/core'
+import { Circle, Group, Layer, Line, Rect, Stage, Text } from 'react-konva'
 import { useElementSize } from '../../hooks/useElementSize'
 import type { ItemType, Subject } from '../../lib/types'
 import { useCatalog } from '../../store/catalog'
 import { useExperiment } from '../../store/experiment'
+import type { ConnectionEndpoint } from '../../lib/types'
 
 const GRID = 40
 const DND_MIME = 'application/x-bz-item'
@@ -14,6 +16,19 @@ const SUBJECT_COLORS: Record<Subject, string> = {
   chemistry: '#2563eb',
   biology: '#17a2dc',
   physics: '#c99a00',
+}
+
+function terminalPositions(width: number, height: number, typeId: string): Array<{ portId: string; x: number; y: number; label: string }> {
+  if (typeId === 'battery' || typeId === 'dc-supply') {
+    return [
+      { portId: '+', x: width, y: height / 2 - 8, label: '+' },
+      { portId: '-', x: width, y: height / 2 + 12, label: '-' },
+    ]
+  }
+  return [
+    { portId: 'left', x: 0, y: height / 2, label: '' },
+    { portId: 'right', x: width, y: height / 2, label: '' },
+  ]
 }
 
 function chemistryColor(contents: string): string {
@@ -36,6 +51,11 @@ export function CanvasBench() {
   const selectItem = useExperiment((state) => state.selectItem)
   const moveItem = useExperiment((state) => state.moveItem)
   const addItem = useExperiment((state) => state.addItem)
+  const connections = useExperiment((state) => state.connections)
+  const addConnection = useExperiment((state) => state.addConnection)
+  const removeConnection = useExperiment((state) => state.removeConnection)
+  const runState = useExperiment((state) => state.runState)
+  const [pendingEndpoint, setPendingEndpoint] = useState<ConnectionEndpoint | null>(null)
 
   const catalogTypes = useCatalog((state) => state.itemsBySubject[subject]) ?? EMPTY_TYPES
 
@@ -95,7 +115,10 @@ export function CanvasBench() {
               width={size.width / zoom}
               height={size.height / zoom}
               fill="#ffffff"
-              onClick={() => selectItem(null)}
+              onClick={() => {
+                selectItem(null)
+                setPendingEndpoint(null)
+              }}
             />
             {gridLines.map((line) => (
               <Line
@@ -109,6 +132,46 @@ export function CanvasBench() {
           </Layer>
 
           <Layer>
+            {subject === 'physics' &&
+              connections.map((connection) => {
+                const fromItem = items.find((item) => item.id === connection.from.itemId)
+                const toItem = items.find((item) => item.id === connection.to.itemId)
+                if (!fromItem || !toItem) return null
+                const fromType = typesById.get(fromItem.typeId)
+                const toType = typesById.get(toItem.typeId)
+                const fromWidth = fromType?.size.width ?? 60
+                const fromHeight = fromType?.size.height ?? 60
+                const toWidth = toType?.size.width ?? 60
+                const toHeight = toType?.size.height ?? 60
+                const fromTerminal = terminalPositions(fromWidth, fromHeight, fromItem.typeId).find((port) => port.portId === connection.from.portId)
+                const toTerminal = terminalPositions(toWidth, toHeight, toItem.typeId).find((port) => port.portId === connection.to.portId)
+                if (!fromTerminal || !toTerminal) return null
+                const points = [
+                  fromItem.position.x + fromTerminal.x,
+                  fromItem.position.y + fromTerminal.y,
+                  toItem.position.x + toTerminal.x,
+                  toItem.position.y + toTerminal.y,
+                ]
+                return (
+                  <Line
+                    key={connection.id}
+                    points={points}
+                    stroke="#2563eb"
+                    strokeWidth={4}
+                    hitStrokeWidth={12}
+                    lineCap="round"
+                    lineJoin="round"
+                    onClick={(event) => {
+                      event.cancelBubble = true
+                      removeConnection(connection.id)
+                    }}
+                    onTap={(event) => {
+                      event.cancelBubble = true
+                      removeConnection(connection.id)
+                    }}
+                  />
+                )
+              })}
             {items.map((item) => {
               const type = typesById.get(item.typeId)
               const width = type?.size.width ?? 60
@@ -116,9 +179,16 @@ export function CanvasBench() {
               const selected = item.id === selectedId
               const contents = typeof item.props.contents === 'string' ? item.props.contents : ''
               const fill =
-                subject === 'chemistry' && contents && contents !== 'none'
+                item.typeId === 'bulb' && runState === 'running'
+                  ? '#fde047'
+                  : item.typeId === 'switch'
+                    ? item.props.closed === true ? '#22c55e' : '#94a3b8'
+                    : subject === 'chemistry' && contents && contents !== 'none'
                   ? chemistryColor(contents)
                   : SUBJECT_COLORS[subject]
+              const glassware = type?.icon === 'beaker' || type?.icon === 'test-tube' || type?.icon === 'flask'
+              const level = glassware ? liquidLevelFromProps(item.props) : 0
+              const liquidFill = LIQUID_COLORS[String(item.props.liquidColor ?? 'clear')] ?? LIQUID_COLORS.clear
               const name = item.label.trim() || (type ? t(type.nameKey) : item.typeId)
 
               return (
@@ -144,6 +214,70 @@ export function CanvasBench() {
                     shadowBlur={selected ? 8 : 2}
                     shadowOpacity={0.15}
                   />
+                  {subject === 'physics' &&
+                    terminalPositions(width, height, item.typeId).map((port) => {
+                      const active =
+                        pendingEndpoint?.itemId === item.id && pendingEndpoint.portId === port.portId
+                      return (
+                        <Group
+                          key={port.portId}
+                          x={port.x}
+                          y={port.y}
+                          onClick={(event) => {
+                            event.cancelBubble = true
+                            const endpoint: ConnectionEndpoint = { itemId: item.id, portId: port.portId }
+                            if (!pendingEndpoint) {
+                              setPendingEndpoint(endpoint)
+                            } else {
+                              addConnection(pendingEndpoint, endpoint)
+                              setPendingEndpoint(null)
+                            }
+                          }}
+                          onTap={(event) => {
+                            event.cancelBubble = true
+                            const endpoint: ConnectionEndpoint = { itemId: item.id, portId: port.portId }
+                            if (!pendingEndpoint) {
+                              setPendingEndpoint(endpoint)
+                            } else {
+                              addConnection(pendingEndpoint, endpoint)
+                              setPendingEndpoint(null)
+                            }
+                          }}
+                        >
+                          <Circle
+                            radius={active ? 8 : 6}
+                            fill={active ? '#22c55e' : '#ffffff'}
+                            stroke={active ? '#166534' : '#2563eb'}
+                            strokeWidth={2}
+                          />
+                          {port.label && (
+                            <Text
+                              y={-8}
+                              x={-18}
+                              text={port.label}
+                              width={12}
+                              align="center"
+                              fontSize={12}
+                              fontStyle="bold"
+                              fill="#172554"
+                              listening={false}
+                            />
+                          )}
+                        </Group>
+                      )
+                    })}
+                  {level > 0 && (
+                    <Rect
+                      x={5}
+                      y={height - 6 - ((height - 16) * level) / 100}
+                      width={width - 10}
+                      height={((height - 16) * level) / 100}
+                      fill={liquidFill}
+                      opacity={item.props.liquidColor === 'clear' ? 0.5 : 0.82}
+                      cornerRadius={4}
+                      listening={false}
+                    />
+                  )}
                   <Text
                     y={height / 2 - 8}
                     width={width}

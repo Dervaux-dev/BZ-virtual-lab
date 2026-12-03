@@ -22,6 +22,15 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# OS files
+# OS and editor lock files
 .DS_Store
 Thumbs.db
+~$*
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/

@@ -8,9 +8,11 @@
   "scripts": {
     "start": "npm start --workspace=@bz/mobile",
     "mobile": "npm start --workspace=@bz/mobile",
-    "test": "npm test --workspaces --if-present",
+    "test": "npm test --workspaces --if-present && npm run test:py",
+    "test:py": "python -m pytest -q apps/server-py",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "server:py": "python -m uvicorn app.main:app --app-dir apps/server-py --reload"
   },
   "devDependencies": {
     "react": "19.3.0",

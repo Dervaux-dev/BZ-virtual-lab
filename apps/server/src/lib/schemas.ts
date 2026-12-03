@@ -22,8 +22,20 @@ export const registerSchema = z.object({
   name: z.string().min(2).max(80),
   email: z.string().email().max(160),
   password: z.string().min(6).max(128),
-  role: z.enum(['student', 'teacher']).optional(),
-  subjects: z.array(subjectSchema).max(3).optional(),
+  schoolCode: z.string().trim().min(1).max(40).optional(),
+})
+
+export const paymentCreateSchema = z.object({
+  provider: z.enum(['mtn', 'airtel']),
+  phone: z.string().trim().min(9).max(16),
+})
+
+export const createSchoolCodeSchema = z.object({
+  schoolName: z.string().trim().min(2).max(120),
+})
+
+export const schoolCodeSchema = z.object({
+  code: z.string().trim().min(1).max(40),
 })
 
 export const loginSchema = z.object({

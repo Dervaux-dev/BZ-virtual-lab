@@ -11,6 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@babylonjs/core": "^9.38.0",
+    "@babylonjs/gui": "^9.38.0",
+    "@babylonjs/loaders": "^9.38.0",
     "@bz/core": "^1.0.0",
     "chart.js": "^4.4.4",
     "i18next": "^23.15.1",

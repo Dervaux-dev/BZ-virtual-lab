@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { billingApi } from '../lib/billing'
 import { useCatalog } from '../store/catalog'
 import { useSession } from '../store/session'
 
@@ -18,12 +20,52 @@ export default function SubjectsScreen() {
   const router = useRouter()
   const subjects = useCatalog((state) => state.subjects)
   const user = useSession((state) => state.user)
+  const token = useSession((state) => state.token)
   const isGuest = useSession((state) => state.isGuest)
+  const hydrated = useSession((state) => state.hydrated)
   const logout = useSession((state) => state.logout)
+  const [verifiedToken, setVerifiedToken] = useState<string | null>(null)
+  const accessChecked = hydrated && (isGuest || Boolean(token && verifiedToken === token))
+
+  useEffect(() => {
+    let active = true
+    if (!hydrated) return () => { active = false }
+    if (isGuest) return () => { active = false }
+    if (!token) {
+      router.replace('/(auth)/login')
+      return () => { active = false }
+    }
+
+    void billingApi
+      .getStatus(token)
+      .then((status) => {
+        if (!active) return
+        if (status.hasAccess) {
+          setVerifiedToken(token)
+        } else {
+          router.replace('/subscribe')
+        }
+      })
+      .catch(() => {
+        if (active) router.replace('/subscribe')
+      })
+    return () => {
+      active = false
+    }
+  }, [hydrated, isGuest, router, token])
 
   const handleLogout = async () => {
     await logout()
     router.replace('/(auth)/login')
+  }
+
+  if (!accessChecked) {
+    return (
+      <SafeAreaView style={[styles.safeArea, styles.loadingScreen]}>
+        <ActivityIndicator color="#2563eb" />
+        <Text style={styles.pageSubtitle}>{t('common.loading')}</Text>
+      </SafeAreaView>
+    )
   }
 
   return (
@@ -186,6 +228,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 12,
     marginBottom: 20,
+  },
+  loadingScreen: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
   },
   offlineBannerText: {
     color: '#065f46',

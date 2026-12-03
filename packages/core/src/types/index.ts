@@ -60,6 +60,14 @@ export interface Item {
   props: Record<string, unknown>
 }
 
+export type ReagentPhase = 'liquid' | 'solid'
+
+export interface ReagentAddition {
+  reagent: string
+  amount: number
+  phase: ReagentPhase
+}
+
 export interface ConnectionEndpoint {
   itemId: string
   portId: string

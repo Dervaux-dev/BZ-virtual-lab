@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { LabActionsPanel } from './LabActionsPanel'
 import type { Item, ItemType, PropertyField, Subject } from '../../lib/types'
 import { useCatalog } from '../../store/catalog'
 import { useExperiment } from '../../store/experiment'
@@ -14,7 +15,8 @@ function displayValue(value: unknown): string {
 export function PropertiesPanel({ subject }: { subject: Subject }) {
   const { t } = useTranslation()
   const chemistry = subject === 'chemistry'
-  const textClass = chemistry ? 'text-[#172554]' : 'text-[#0b3d2c]'
+  const physicsDashboard = subject === 'physics'
+  const textClass = chemistry || physicsDashboard ? 'text-[#172554]' : 'text-[#0b3d2c]'
   const inputClass = `w-full rounded-md border bg-white px-2 py-1.5 text-sm outline-none ${
     chemistry
       ? 'border-[#c3d5f4] text-[#172554] focus:border-[#2563eb]'
@@ -108,14 +110,14 @@ export function PropertiesPanel({ subject }: { subject: Subject }) {
   }
 
   return (
-    <aside className={`flex min-h-0 flex-col ${chemistry ? 'bg-[#f3f7ff]' : 'border-l border-[#d6e2da] bg-[#f7faf8]'}`}>
-    <header className={`border-b px-3 py-2 ${chemistry ? 'border-[#d5e3fb] bg-[#dce9ff]' : 'border-[#d6e2da] bg-[#e6efe9]'}`}>
-      <h2 className={`text-xs font-bold uppercase tracking-widest ${chemistry ? 'text-[#1d4ed8]' : 'text-[#2f6b45]'}`}>
+    <aside className={`flex min-h-0 flex-col ${physicsDashboard ? 'rounded-xl border border-[#e2e8f0] bg-white' : chemistry ? 'bg-[#f3f7ff]' : 'border-l border-[#d6e2da] bg-[#f7faf8]'}`}>
+    <header className={`border-b px-3 py-2 ${physicsDashboard ? 'border-[#e2e8f0] bg-white' : chemistry ? 'border-[#d5e3fb] bg-[#dce9ff]' : 'border-[#d6e2da] bg-[#e6efe9]'}`}>
+      <h2 className={`text-xs font-bold uppercase tracking-widest ${chemistry ? 'text-[#1d4ed8]' : 'text-[#0f172a]'}`}>
           {t('panels.properties')}
         </h2>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-auto p-3">
+      <div className={`min-h-0 space-y-4 p-3 ${physicsDashboard ? '' : 'flex-1 overflow-auto'}`}>
         {!item || !type ? (
           <p className={`text-xs ${chemistry ? 'text-[#536b91]' : 'text-[#4b6b5a]'}`}>{t('properties.empty')}</p>
         ) : (
@@ -170,6 +172,8 @@ export function PropertiesPanel({ subject }: { subject: Subject }) {
             </button>
           </>
         )}
+
+        <LabActionsPanel subject={subject} item={item} />
       </div>
     </aside>
   )

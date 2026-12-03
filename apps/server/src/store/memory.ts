@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Experiment, StoredUser } from '../types/domain'
+import { PendingPaymentExistsError } from './types'
 import type {
+  AccessStatus,
   CreateExperimentInput,
   CreateUserInput,
   DataStore,
+  PaymentAttempt,
+  PaymentProvider,
+  SchoolAccessCode,
   UpdateExperimentInput,
 } from './types'
 
@@ -14,6 +19,11 @@ function nowIso(): string {
 export function createMemoryStore(): DataStore {
   const users = new Map<string, StoredUser>()
   const experiments = new Map<string, Experiment>()
+  const schoolCodes = new Map<string, SchoolAccessCode>()
+  const schoolCodesByCode = new Map<string, string>()
+  const accessByUser = new Map<string, { schoolCodeId: string | null; paidUntil: string | null }>()
+  const payments = new Map<string, PaymentAttempt>()
+  const paidPayments = new Set<string>()
 
   const usersByEmail = new Map<string, string>()
 
@@ -38,7 +48,112 @@ export function createMemoryStore(): DataStore {
         }
         users.set(user.id, user)
         usersByEmail.set(user.email, user.id)
+        accessByUser.set(user.id, {
+          schoolCodeId: input.schoolCodeId ?? null,
+          paidUntil: null,
+        })
         return user
+      },
+    },
+    schoolCodes: {
+      async findActiveByCode(code) {
+        const id = schoolCodesByCode.get(code.toUpperCase())
+        const schoolCode = id ? schoolCodes.get(id) : null
+        return schoolCode?.active ? schoolCode : null
+      },
+      async create(schoolName, code) {
+        const schoolCode: SchoolAccessCode = {
+          id: randomUUID(),
+          code,
+          schoolName,
+          active: true,
+          createdAt: nowIso(),
+        }
+        schoolCodes.set(schoolCode.id, schoolCode)
+        schoolCodesByCode.set(code.toUpperCase(), schoolCode.id)
+        return schoolCode
+      },
+      async deactivate(id) {
+        const schoolCode = schoolCodes.get(id)
+        if (!schoolCode) return null
+        const updated = { ...schoolCode, active: false }
+        schoolCodes.set(id, updated)
+        return updated
+      },
+    },
+    access: {
+      async getStatus(userId): Promise<AccessStatus> {
+        const access = accessByUser.get(userId)
+        const schoolCode = access?.schoolCodeId ? schoolCodes.get(access.schoolCodeId) : null
+        return {
+          schoolName: schoolCode?.active ? schoolCode.schoolName : null,
+          paidUntil: access?.paidUntil ?? null,
+        }
+      },
+      async assignSchoolCode(userId, codeId) {
+        const access = accessByUser.get(userId)
+        if (!access) throw new Error('Cannot assign school access to an unknown user')
+        access.schoolCodeId = codeId
+      },
+    },
+    payments: {
+      async create(userId, provider: PaymentProvider, phone) {
+        const hasPendingPayment = [...payments.values()].some(
+          (payment) => payment.userId === userId && payment.status === 'pending',
+        )
+        if (hasPendingPayment) {
+          throw new PendingPaymentExistsError()
+        }
+        const payment: PaymentAttempt = {
+          id: randomUUID(),
+          userId,
+          provider,
+          phone,
+          status: 'pending',
+          createdAt: nowIso(),
+        }
+        payments.set(payment.id, payment)
+        return payment
+      },
+      async findById(id, userId) {
+        const payment = payments.get(id)
+        return payment?.userId === userId ? payment : null
+      },
+      async findPending(userId) {
+        return [...payments.values()]
+          .filter((payment) => payment.userId === userId && payment.status === 'pending')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+      },
+      async markFailed(id) {
+        const payment = payments.get(id)
+        if (payment?.status === 'pending') payments.set(id, { ...payment, status: 'failed' })
+      },
+      async complete(id) {
+        const payment = payments.get(id)
+        if (!payment || payment.status === 'failed') return null
+        if (!paidPayments.has(id)) {
+          const access = accessByUser.get(payment.userId)
+          if (!access) throw new Error('Cannot activate subscription for an unknown user')
+          const now = new Date()
+          const currentEnd = access.paidUntil && new Date(access.paidUntil) > now
+            ? new Date(access.paidUntil)
+            : now
+          const nextEnd = new Date(currentEnd)
+          const targetMonth = nextEnd.getUTCMonth() + 1
+          const targetYear = nextEnd.getUTCFullYear() + Math.floor(targetMonth / 12)
+          const targetMonthIndex = targetMonth % 12
+          const day = nextEnd.getUTCDate()
+          nextEnd.setUTCDate(1)
+          nextEnd.setUTCFullYear(targetYear, targetMonthIndex, 1)
+          const lastDay = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate()
+          nextEnd.setUTCDate(Math.min(day, lastDay))
+          access.paidUntil = nextEnd.toISOString()
+          paidPayments.add(id)
+          payments.set(id, { ...payment, status: 'successful' })
+        }
+        const access = accessByUser.get(payment.userId)
+        if (!access?.paidUntil) throw new Error('Successful payment has no subscription end date')
+        return { payment: payments.get(id)!, paidUntil: access.paidUntil }
       },
     },
     experiments: {

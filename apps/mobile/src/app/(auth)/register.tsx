@@ -26,11 +26,12 @@ export default function RegisterScreen() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [schoolCode, setSchoolCode] = useState('')
 
   const handleRegister = async () => {
     try {
-      await register(name.trim(), email.trim(), password)
-      router.replace('/subjects')
+      await register(name.trim(), email.trim(), password, schoolCode.trim() || undefined)
+      router.replace('/subscribe')
     } catch {
       // Error message is stored in session
     }
@@ -54,6 +55,7 @@ export default function RegisterScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t('auth.registerTitle')}</Text>
             <Text style={styles.cardSubtitle}>{t('auth.registerSubtitle')}</Text>
+            <Text style={styles.pricingHint}>{t('billing.priceDescription')}</Text>
 
             {error ? (
               <View style={styles.errorBox}>
@@ -67,6 +69,7 @@ export default function RegisterScreen() {
                 style={styles.input}
                 value={name}
                 onChangeText={setName}
+                editable={!loading}
                 placeholder="Jean Dupont"
                 placeholderTextColor="#64748b"
                 autoCapitalize="words"
@@ -75,11 +78,25 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.formGroup}>
+              <Text style={styles.label}>{t('auth.schoolCode')}</Text>
+              <TextInput
+                style={styles.input}
+                value={schoolCode}
+                onChangeText={(value) => setSchoolCode(value.toUpperCase())}
+                editable={!loading}
+                autoCapitalize="characters"
+                autoComplete="off"
+              />
+              <Text style={styles.hint}>{t('auth.schoolCodeHint')}</Text>
+            </View>
+
+            <View style={styles.formGroup}>
               <Text style={styles.label}>{t('auth.email')}</Text>
               <TextInput
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
+                editable={!loading}
                 placeholder="student@school.rw"
                 placeholderTextColor="#64748b"
                 autoCapitalize="none"
@@ -94,6 +111,7 @@ export default function RegisterScreen() {
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
+                editable={!loading}
                 placeholder="••••••••"
                 placeholderTextColor="#64748b"
                 secureTextEntry
@@ -109,7 +127,10 @@ export default function RegisterScreen() {
               accessibilityLabel={t('auth.register')}
             >
               {loading ? (
-                <ActivityIndicator color="#ffffff" />
+                <View style={styles.buttonLoading}>
+                  <ActivityIndicator color="#ffffff" />
+                  <Text style={styles.buttonPrimaryText}>{t('auth.submitting')}</Text>
+                </View>
               ) : (
                 <Text style={styles.buttonPrimaryText}>{t('auth.register')}</Text>
               )}
@@ -118,6 +139,8 @@ export default function RegisterScreen() {
             <TouchableOpacity
               style={styles.buttonSecondary}
               onPress={() => router.back()}
+              disabled={loading}
+              accessibilityState={{ disabled: loading }}
               accessibilityRole="button"
               accessibilityLabel={t('auth.switchToLogin')}
             >
@@ -184,6 +207,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 20,
   },
+  pricingHint: {
+    color: '#93c5fd',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: -10,
+    marginBottom: 20,
+  },
+  hint: {
+    color: '#94a3b8',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 6,
+  },
   errorBox: {
     backgroundColor: '#450a0a',
     borderColor: '#b91c1c',
@@ -231,6 +267,12 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
+  },
+  buttonLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   buttonSecondary: {
     minHeight: 44,

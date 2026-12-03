@@ -40,6 +40,27 @@ export const CHEMICAL_OPTIONS = [
   'sodium-chloride',
 ]
 
+export const LIQUID_COLOR_OPTIONS = ['clear', 'blue', 'red', 'green', 'yellow', 'purple', 'brown']
+
+export const LIQUID_COLORS: Record<string, string> = {
+  clear: '#a5f3fc',
+  blue: '#3b82f6',
+  red: '#ef4444',
+  green: '#22c55e',
+  yellow: '#eab308',
+  purple: '#a855f7',
+  brown: '#92400e',
+}
+
+export function liquidLevelFromProps(props: Record<string, unknown>): number {
+  const explicit = props.liquidLevel
+  if (typeof explicit === 'number' && Number.isFinite(explicit)) return Math.min(100, Math.max(0, explicit))
+  const volume = props.volume
+  const capacity = props.capacity
+  if (typeof volume !== 'number' || typeof capacity !== 'number' || capacity <= 0) return 0
+  return Math.min(100, Math.max(0, (volume / capacity) * 100))
+}
+
 export const itemTypes: ItemType[] = [
   // ---------------------------------------------------------------- chemistry
   {
@@ -49,11 +70,13 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.beaker',
     icon: 'beaker',
     size: { width: 70, height: 80 },
-    defaultProps: { capacity: 250, contents: 'none', volume: 0 },
+    defaultProps: { capacity: 250, contents: 'none', volume: 0, liquidLevel: 0, liquidColor: 'clear' },
     propertySchema: [
       { key: 'capacity', label: 'Capacity', type: 'number', unit: 'ml', min: 10, max: 2000, step: 10 },
       { key: 'contents', label: 'Contents', type: 'select', options: CHEMICAL_OPTIONS },
       { key: 'volume', label: 'Volume', type: 'number', unit: 'ml', min: 0, max: 2000, step: 5 },
+      { key: 'liquidLevel', label: 'Liquid level', type: 'number', unit: '%', min: 0, max: 100, step: 5 },
+      { key: 'liquidColor', label: 'Liquid colour', type: 'select', options: LIQUID_COLOR_OPTIONS },
     ],
   },
   {
@@ -63,11 +86,13 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.testTube',
     icon: 'test-tube',
     size: { width: 40, height: 90 },
-    defaultProps: { capacity: 20, contents: 'none', volume: 0 },
+    defaultProps: { capacity: 20, contents: 'none', volume: 0, liquidLevel: 0, liquidColor: 'clear' },
     propertySchema: [
       { key: 'capacity', label: 'Capacity', type: 'number', unit: 'ml', min: 1, max: 100, step: 1 },
       { key: 'contents', label: 'Contents', type: 'select', options: CHEMICAL_OPTIONS },
       { key: 'volume', label: 'Volume', type: 'number', unit: 'ml', min: 0, max: 100, step: 1 },
+      { key: 'liquidLevel', label: 'Liquid level', type: 'number', unit: '%', min: 0, max: 100, step: 5 },
+      { key: 'liquidColor', label: 'Liquid colour', type: 'select', options: LIQUID_COLOR_OPTIONS },
     ],
   },
   {
@@ -77,11 +102,13 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.flask',
     icon: 'flask',
     size: { width: 70, height: 90 },
-    defaultProps: { capacity: 500, contents: 'none', volume: 0 },
+    defaultProps: { capacity: 500, contents: 'none', volume: 0, liquidLevel: 0, liquidColor: 'clear' },
     propertySchema: [
       { key: 'capacity', label: 'Capacity', type: 'number', unit: 'ml', min: 50, max: 2000, step: 50 },
       { key: 'contents', label: 'Contents', type: 'select', options: CHEMICAL_OPTIONS },
       { key: 'volume', label: 'Volume', type: 'number', unit: 'ml', min: 0, max: 2000, step: 10 },
+      { key: 'liquidLevel', label: 'Liquid level', type: 'number', unit: '%', min: 0, max: 100, step: 5 },
+      { key: 'liquidColor', label: 'Liquid colour', type: 'select', options: LIQUID_COLOR_OPTIONS },
     ],
   },
   {
@@ -91,10 +118,11 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.bunsenBurner',
     icon: 'burner',
     size: { width: 60, height: 70 },
-    defaultProps: { flame: false, temperature: 20 },
+    defaultProps: { flame: false, temperature: 400, flameIntensity: 1, placementY: 0.35 },
     propertySchema: [
       { key: 'flame', label: 'Flame on', type: 'boolean' },
       { key: 'temperature', label: 'Temperature', type: 'number', unit: 'C', min: 20, max: 600, step: 10 },
+      { key: 'flameIntensity', label: 'Flame intensity', type: 'number', unit: 'x', min: 0.2, max: 2, step: 0.1 },
     ],
   },
   {
@@ -238,9 +266,24 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.battery',
     icon: 'battery',
     size: { width: 60, height: 40 },
-    defaultProps: { voltage: 9 },
+    defaultProps: { voltage: 9, enabled: true },
     propertySchema: [
       { key: 'voltage', label: 'Voltage', type: 'number', unit: 'V', min: 0, max: 240, step: 0.5 },
+      { key: 'enabled', label: 'Power on', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'dc-supply',
+    subject: 'physics',
+    category: 'power',
+    nameKey: 'items.dcSupply',
+    icon: 'battery',
+    size: { width: 90, height: 55 },
+    defaultProps: { voltage: 12, currentLimit: 2, enabled: true },
+    propertySchema: [
+      { key: 'voltage', label: 'Voltage', type: 'number', unit: 'V', min: 0, max: 240, step: 0.1 },
+      { key: 'currentLimit', label: 'Current limit', type: 'number', unit: 'A', min: 0.01, max: 20, step: 0.01 },
+      { key: 'enabled', label: 'Power on', type: 'boolean' },
     ],
   },
   {
@@ -250,9 +293,59 @@ export const itemTypes: ItemType[] = [
     nameKey: 'items.resistor',
     icon: 'resistor',
     size: { width: 70, height: 30 },
-    defaultProps: { resistance: 100 },
+    defaultProps: { resistance: 100, tolerance: 5 },
     propertySchema: [
       { key: 'resistance', label: 'Resistance', type: 'number', unit: 'ohm', min: 1, max: 100000, step: 1 },
+      { key: 'tolerance', label: 'Tolerance', type: 'number', unit: '%', min: 0, max: 20, step: 1 },
+    ],
+  },
+  {
+    id: 'bulb',
+    subject: 'physics',
+    category: 'electricity',
+    nameKey: 'items.bulb',
+    icon: 'bulb',
+    size: { width: 55, height: 55 },
+    defaultProps: { resistance: 240, wattage: 6 },
+    propertySchema: [
+      { key: 'resistance', label: 'Filament resistance', type: 'number', unit: 'ohm', min: 1, max: 10000, step: 1 },
+      { key: 'wattage', label: 'Rated power', type: 'number', unit: 'W', min: 0.1, max: 1000, step: 0.1 },
+    ],
+  },
+  {
+    id: 'switch',
+    subject: 'physics',
+    category: 'electricity',
+    nameKey: 'items.switch',
+    icon: 'switch',
+    size: { width: 75, height: 35 },
+    defaultProps: { closed: false },
+    propertySchema: [
+      { key: 'closed', label: 'Closed', type: 'boolean' },
+    ],
+  },
+  {
+    id: 'ammeter',
+    subject: 'physics',
+    category: 'instruments',
+    nameKey: 'items.ammeter',
+    icon: 'ammeter',
+    size: { width: 65, height: 50 },
+    defaultProps: { internalResistance: 0.01 },
+    propertySchema: [
+      { key: 'internalResistance', label: 'Internal resistance', type: 'number', unit: 'ohm', min: 0, max: 10, step: 0.01 },
+    ],
+  },
+  {
+    id: 'voltmeter',
+    subject: 'physics',
+    category: 'instruments',
+    nameKey: 'items.voltmeter',
+    icon: 'voltmeter',
+    size: { width: 65, height: 50 },
+    defaultProps: { internalResistance: 1000000 },
+    propertySchema: [
+      { key: 'internalResistance', label: 'Internal resistance', type: 'number', unit: 'ohm', min: 1000, max: 100000000, step: 1000 },
     ],
   },
   {

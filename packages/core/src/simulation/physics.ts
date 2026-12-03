@@ -1,4 +1,4 @@
-import type { Experiment, Item, RunChart, RunLogEntry, RunReading, RunResult, SimulationEngine } from '../types'
+import type { Connection, Experiment, Item, RunChart, RunLogEntry, RunReading, RunResult, SimulationEngine } from '../types'
 
 function numberProp(item: Item, key: string, fallback: number): number {
   const value = item.props[key]
@@ -46,6 +46,206 @@ export function calculateOhmsLaw(voltage: number, resistance: number): { current
   const current = voltage / resistance
   const power = voltage * current
   return { current, power }
+}
+
+function solveLinear(matrix: number[][], rhs: number[]): number[] | null {
+  const size = rhs.length
+  const augmented = matrix.map((row, index) => [...row, rhs[index]])
+
+  for (let column = 0; column < size; column += 1) {
+    let pivot = column
+    for (let row = column + 1; row < size; row += 1) {
+      if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) pivot = row
+    }
+    if (Math.abs(augmented[pivot][column]) < 1e-10) return null
+    if (pivot !== column) [augmented[pivot], augmented[column]] = [augmented[column], augmented[pivot]]
+
+    const divisor = augmented[column][column]
+    for (let entry = column; entry <= size; entry += 1) augmented[column][entry] /= divisor
+    for (let row = 0; row < size; row += 1) {
+      if (row === column) continue
+      const factor = augmented[row][column]
+      if (Math.abs(factor) < 1e-12) continue
+      for (let entry = column; entry <= size; entry += 1) augmented[row][entry] -= factor * augmented[column][entry]
+    }
+  }
+  return augmented.map((row) => row[size])
+}
+
+function endpointNode(itemId: string, portId: string): string {
+  return `${itemId}:${portId}`
+}
+
+function solveDcCircuit(experiment: Experiment): {
+  voltages: Map<string, number>
+  currents: Map<string, number>
+  equivalentResistance: number | null
+  openCircuit: boolean
+  shortCircuit: boolean
+  sourceCount: number
+} {
+  const parents = new Map<string, string>()
+  const find = (node: string): string => {
+    if (!parents.has(node)) parents.set(node, node)
+    const parent = parents.get(node)!
+    if (parent !== node) parents.set(node, find(parent))
+    return parents.get(node)!
+  }
+  const union = (a: string, b: string): void => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parents.set(rb, ra)
+  }
+
+  for (const connection of experiment.connections as Connection[]) {
+    union(endpointNode(connection.from.itemId, connection.from.portId), endpointNode(connection.to.itemId, connection.to.portId))
+  }
+
+  const sources = experiment.items.filter((item) => item.typeId === 'battery' || item.typeId === 'dc-supply')
+  const netNodes = new Set<string>()
+  for (const connection of experiment.connections as Connection[]) {
+    netNodes.add(find(endpointNode(connection.from.itemId, connection.from.portId)))
+    netNodes.add(find(endpointNode(connection.to.itemId, connection.to.portId)))
+  }
+  for (const source of sources) {
+    netNodes.add(find(endpointNode(source.id, '+')))
+    netNodes.add(find(endpointNode(source.id, '-')))
+  }
+
+  const battery = sources.find((item) => item.props.enabled !== false)
+  if (!battery || !battery.id) {
+    return { voltages: new Map(), currents: new Map(), equivalentResistance: null, openCircuit: true, shortCircuit: false, sourceCount: 0 }
+  }
+
+  const negativeNet = find(endpointNode(battery.id, '-'))
+  const nodeList = Array.from(netNodes).filter((node) => node !== negativeNet)
+  const nodeIndex = new Map(nodeList.map((node, index) => [node, index]))
+  const size = nodeList.length + sources.filter((item) => item.props.enabled !== false).length
+  if (size === 0) {
+    return { voltages: new Map(), currents: new Map(), equivalentResistance: null, openCircuit: true, shortCircuit: false, sourceCount: 0 }
+  }
+
+  const matrix = Array.from({ length: size }, () => Array(size).fill(0))
+  const rhs = Array(size).fill(0)
+  const currents = new Map<string, number>()
+  let shortCircuit = false
+
+  for (const item of experiment.items) {
+    if (item.typeId === 'battery' || item.typeId === 'dc-supply') continue
+    if (item.typeId === 'switch' && item.props.closed !== true) continue
+
+    let resistance = 1
+    if (item.typeId === 'resistor' || item.typeId === 'bulb') {
+      resistance = numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+    } else if (item.typeId === 'ammeter') {
+      resistance = numberProp(item, 'internalResistance', 0.01)
+    } else if (item.typeId === 'voltmeter') {
+      resistance = numberProp(item, 'internalResistance', 1000000)
+    } else {
+      resistance = 1
+    }
+    if (!Number.isFinite(resistance) || resistance <= 0) {
+      shortCircuit = true
+      resistance = 0.001
+    }
+    const conductance = 1 / resistance
+    const left = find(endpointNode(item.id, 'left'))
+    const right = find(endpointNode(item.id, 'right'))
+    const li = nodeIndex.get(left)
+    const ri = nodeIndex.get(right)
+    if (li !== undefined) matrix[li][li] += conductance
+    if (ri !== undefined) matrix[ri][ri] += conductance
+    if (li !== undefined && ri !== undefined) {
+      matrix[li][ri] -= conductance
+      matrix[ri][li] -= conductance
+    }
+  }
+
+  let sourceIndex = nodeList.length
+  for (const source of sources) {
+    if (source.props.enabled === false) continue
+    const positive = find(endpointNode(source.id, '+'))
+    const negative = find(endpointNode(source.id, '-'))
+    const pi = nodeIndex.get(positive)
+    const ni = nodeIndex.get(negative)
+    if (pi !== undefined) {
+      matrix[pi][sourceIndex] += 1
+      matrix[sourceIndex][pi] += 1
+    }
+    if (ni !== undefined) {
+      matrix[ni][sourceIndex] -= 1
+      matrix[sourceIndex][ni] -= 1
+    }
+    rhs[sourceIndex] = numberProp(source, 'voltage', 9)
+    sourceIndex += 1
+  }
+
+  const solution = solveLinear(matrix, rhs)
+  if (!solution) {
+    return { voltages: new Map(), currents, equivalentResistance: null, openCircuit: true, shortCircuit, sourceCount: sources.length }
+  }
+
+  const voltages = new Map<string, number>()
+  for (const [node, index] of nodeIndex) voltages.set(node, solution[index])
+  voltages.set(negativeNet, 0)
+
+  for (const item of experiment.items) {
+    if (item.typeId === 'resistor' || item.typeId === 'bulb' || item.typeId === 'ammeter') {
+      const left = find(endpointNode(item.id, 'left'))
+      const right = find(endpointNode(item.id, 'right'))
+      const va = voltages.get(left) ?? 0
+      const vb = voltages.get(right) ?? 0
+      const resistance =
+        item.typeId === 'resistor' || item.typeId === 'bulb'
+          ? numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+          : numberProp(item, 'internalResistance', 0.01)
+      currents.set(item.id, resistance > 0 ? (va - vb) / resistance : 0)
+    }
+  }
+
+  const connectivityParents = new Map<string, string>()
+  const connectivityFind = (node: string): string => {
+    if (!connectivityParents.has(node)) connectivityParents.set(node, node)
+    const parent = connectivityParents.get(node)!
+    if (parent !== node) connectivityParents.set(node, connectivityFind(parent))
+    return connectivityParents.get(node)!
+  }
+  const connectivityUnion = (a: string, b: string): void => {
+    const ra = connectivityFind(a)
+    const rb = connectivityFind(b)
+    if (ra !== rb) connectivityParents.set(rb, ra)
+  }
+  for (const connection of experiment.connections) {
+    connectivityUnion(
+      endpointNode(connection.from.itemId, connection.from.portId),
+      endpointNode(connection.to.itemId, connection.to.portId),
+    )
+  }
+  for (const item of experiment.items) {
+    if (item.typeId === 'resistor' || item.typeId === 'bulb' || item.typeId === 'ammeter') {
+      connectivityUnion(endpointNode(item.id, 'left'), endpointNode(item.id, 'right'))
+    } else if (item.typeId === 'switch' && item.props.closed === true) {
+      connectivityUnion(endpointNode(item.id, 'left'), endpointNode(item.id, 'right'))
+    }
+  }
+  const openCircuit =
+    connectivityFind(endpointNode(battery.id, '+')) !== connectivityFind(endpointNode(battery.id, '-'))
+  const totalResistance = experiment.items.reduce((sum, item) => {
+    if (item.typeId === 'resistor' || item.typeId === 'bulb') {
+      return sum + numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+    }
+    if (item.typeId === 'ammeter') return sum + numberProp(item, 'internalResistance', 0.01)
+    return sum
+  }, 0)
+
+  return {
+    voltages,
+    currents,
+    equivalentResistance: totalResistance > 0 ? totalResistance : null,
+    openCircuit,
+    shortCircuit,
+    sourceCount: sources.filter((item) => item.props.enabled !== false).length,
+  }
 }
 
 export const physicsEngine: SimulationEngine = {
@@ -150,20 +350,50 @@ export const physicsEngine: SimulationEngine = {
       }
     }
 
-    const battery = experiment.items.find((item) => item.typeId === 'battery')
-    const resistor = experiment.items.find((item) => item.typeId === 'resistor')
-
-    if (battery && resistor) {
-      const voltage = numberProp(battery, 'voltage', 9)
-      const resistance = numberProp(resistor, 'resistance', 100)
-      if (resistance > 0) {
-        const { current, power } = calculateOhmsLaw(voltage, resistance)
-        readings.push({ label: 'Current', value: (current * 1000).toFixed(2), unit: 'mA' })
-        readings.push({ label: 'Power', value: power.toFixed(3), unit: 'W' })
+    const dc = solveDcCircuit(experiment)
+    if (experiment.items.some((item) => item.typeId === 'battery' || item.typeId === 'dc-supply')) {
+      if (dc.sourceCount === 0) {
+        log.push({ at: at(), level: 'warn', message: 'The power supply is switched off. No current is flowing.' })
+      } else if (dc.openCircuit) {
+        log.push({
+          at: at(),
+          level: 'warn',
+          message: 'Open circuit detected. Add continuous connections between the source and load.',
+        })
+      } else if (dc.shortCircuit) {
+        log.push({
+          at: at(),
+          level: 'error',
+          message: 'Short circuit detected. Insert resistance or open a switch before energising the circuit.',
+        })
+      } else {
+        for (const item of experiment.items) {
+          if (item.typeId !== 'resistor' && item.typeId !== 'bulb' && item.typeId !== 'ammeter') continue
+          const name = labelOf(item)
+          const current = dc.currents.get(item.id) ?? 0
+          const resistance =
+            item.typeId === 'ammeter'
+              ? numberProp(item, 'internalResistance', 0.01)
+              : numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+          const voltageDrop = current * resistance
+          const power = voltageDrop * current
+          readings.push({ label: `${name} current`, value: (current * 1000).toFixed(2), unit: 'mA' })
+          readings.push({ label: `${name} voltage`, value: voltageDrop.toFixed(2), unit: 'V' })
+          readings.push({ label: `${name} power`, value: power.toFixed(3), unit: 'W' })
+        }
+        if (dc.equivalentResistance !== null) {
+          readings.push({ label: 'Equivalent resistance', value: dc.equivalentResistance.toFixed(2), unit: 'Ω' })
+        }
+        const source = experiment.items.find((item) => item.typeId === 'battery' || item.typeId === 'dc-supply')
+        const voltage = source ? numberProp(source, 'voltage', 9) : 0
+        const loadCurrents = Array.from(dc.currents.values()).reduce((sum, value) => sum + Math.abs(value), 0)
+        if (dc.equivalentResistance !== null && dc.equivalentResistance > 0) {
+          readings.push({ label: 'Supply current', value: ((voltage / dc.equivalentResistance) * 1000).toFixed(2), unit: 'mA' })
+        }
         log.push({
           at: at(),
           level: 'info',
-          message: `Ohm's law: I = V/R = ${voltage} V / ${resistance} Ω = ${(current * 1000).toFixed(2)} mA.`,
+          message: `DC circuit solved with MNA. Total displayed component current is ${(loadCurrents * 1000).toFixed(2)} mA.`,
         })
       }
     }

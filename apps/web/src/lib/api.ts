@@ -56,11 +56,27 @@ export interface ExperimentPayload {
   connections: Connection[]
 }
 
+export interface BillingStatus {
+  hasAccess: boolean
+  method: 'school' | 'subscription' | null
+  schoolName: string | null
+  paidUntil: string | null
+  pendingPayment: PaymentSummary | null
+}
+
+export interface PaymentSummary {
+  id: string
+  provider: 'mtn' | 'airtel'
+  status: 'pending' | 'successful' | 'failed'
+  createdAt: string
+}
+
 export const api = {
   register(input: {
     name: string
     email: string
     password: string
+    schoolCode?: string
   }): Promise<AuthResponse> {
     return request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -77,6 +93,41 @@ export const api = {
 
   me(): Promise<{ user: User }> {
     return request<{ user: User }>('/auth/me')
+  },
+
+  getBillingStatus(): Promise<BillingStatus> {
+    return request<BillingStatus>('/billing/status')
+  },
+
+  applySchoolCode(code: string): Promise<BillingStatus> {
+    return request<BillingStatus>('/billing/school-code', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    })
+  },
+
+  createMonthlyPayment(input: {
+    provider: 'mtn' | 'airtel'
+    phone: string
+  }): Promise<{
+    payment: PaymentSummary
+    initiation: 'submitted' | 'existing' | 'rejected' | 'unknown'
+    message: string
+  }> {
+    return request<{
+      payment: PaymentSummary
+      initiation: 'submitted' | 'existing' | 'rejected' | 'unknown'
+      message: string
+    }>('/billing/payments', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  checkPayment(id: string): Promise<{ payment: PaymentSummary; paidUntil: string | null }> {
+    return request<{ payment: PaymentSummary; paidUntil: string | null }>(
+      `/billing/payments/${encodeURIComponent(id)}`,
+    )
   },
 
   getSubjects(): Promise<SubjectInfo[]> {

@@ -74,6 +74,7 @@ export default function LoginScreen() {
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
+                editable={!loading}
                 placeholder="student@school.rw"
                 placeholderTextColor="#64748b"
                 autoCapitalize="none"
@@ -88,6 +89,7 @@ export default function LoginScreen() {
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
+                editable={!loading}
                 placeholder="••••••••"
                 placeholderTextColor="#64748b"
                 secureTextEntry
@@ -103,7 +105,10 @@ export default function LoginScreen() {
               accessibilityLabel={t('auth.login')}
             >
               {loading ? (
-                <ActivityIndicator color="#ffffff" />
+                <View style={styles.buttonLoading}>
+                  <ActivityIndicator color="#ffffff" />
+                  <Text style={styles.buttonPrimaryText}>{t('auth.submitting')}</Text>
+                </View>
               ) : (
                 <Text style={styles.buttonPrimaryText}>{t('auth.login')}</Text>
               )}
@@ -112,6 +117,8 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={styles.buttonSecondary}
               onPress={() => router.push('/(auth)/register')}
+              disabled={loading}
+              accessibilityState={{ disabled: loading }}
               accessibilityRole="button"
               accessibilityLabel={t('auth.switchToRegister')}
             >
@@ -127,10 +134,19 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={styles.buttonOffline}
               onPress={handleContinueOffline}
+              disabled={loading}
+              accessibilityState={{ disabled: loading }}
               accessibilityRole="button"
               accessibilityLabel={t('auth.continueOffline')}
             >
-              <Text style={styles.buttonOfflineText}>⚡ {t('auth.continueOffline')}</Text>
+              {loading ? (
+                <View style={styles.buttonLoading}>
+                  <ActivityIndicator color="#38bdf8" />
+                  <Text style={styles.buttonOfflineText}>{t('auth.submitting')}</Text>
+                </View>
+              ) : (
+                <Text style={styles.buttonOfflineText}>⚡ {t('auth.continueOffline')}</Text>
+              )}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -240,6 +256,12 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
+  },
+  buttonLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   buttonSecondary: {
     minHeight: 44,

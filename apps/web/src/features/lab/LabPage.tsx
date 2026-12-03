@@ -56,8 +56,24 @@ export function LabPage() {
 
   if (!subject) return null
 
+  if (subject === 'physics') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#fef9e7]">
+        <Toolbar subject={subject} />
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-5">
+          <LibraryPanel subject={subject} />
+          <WorkspacePanel />
+          <PropertiesPanel subject={subject} />
+          <div className="min-h-[220px] overflow-hidden rounded-xl border border-[#e2e8f0] bg-white">
+            <ResultsPanel />
+          </div>
+        </main>
+      </div>
+    )
+  }
+
   return (
-    <div className={`flex h-screen flex-col ${subject === 'chemistry' ? 'bg-[#eaf2ff]' : 'bg-[#eef2ef]'}`}>
+    <div className="flex h-screen flex-col bg-[#f4f5ff]">
       <Toolbar subject={subject} />
 
       <div className={`grid min-h-0 flex-1 grid-cols-1 overflow-auto lg:grid-cols-[240px_minmax(0,1fr)_300px] lg:overflow-hidden ${subject === 'chemistry' ? 'gap-px bg-[#bfd4f5]' : ''}`}>

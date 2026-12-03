@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { itemTypes, itemsForSubject, subjects, type ItemType, type Subject, type SubjectInfo } from '@bz/core'
+import { itemsForSubject, subjects, type ItemType, type Subject, type SubjectInfo } from '@bz/core'
 
 interface CatalogState {
   subjects: SubjectInfo[]

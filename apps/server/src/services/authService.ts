@@ -38,13 +38,21 @@ export async function registerUser(input: RegisterInput): Promise<{ user: User; 
     throw new HttpError(409, 'An account with this email already exists', 'EMAIL_TAKEN')
   }
 
+  const schoolCode = input.schoolCode
+    ? await store.schoolCodes.findActiveByCode(input.schoolCode.trim().toUpperCase())
+    : null
+  if (input.schoolCode && !schoolCode) {
+    throw new HttpError(400, 'The school access code is invalid or inactive', 'INVALID_SCHOOL_CODE')
+  }
+
   const passwordHash = await bcrypt.hash(input.password, 10)
   const user = await store.users.create({
     name: input.name.trim(),
     email,
     passwordHash,
-    role: input.role ?? 'student',
-    subjects: input.subjects ?? [],
+    role: 'student',
+    subjects: [],
+    schoolCodeId: schoolCode?.id ?? null,
   })
 
   return { user: toPublicUser(user), token: signToken(user) }

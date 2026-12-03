@@ -41,6 +41,7 @@ const LEVEL_COLORS: Record<string, string> = {
 export function ResultsPanel() {
   const { t } = useTranslation()
   const results = useExperiment((state) => state.results)
+  const runState = useExperiment((state) => state.runState)
   const chemistry = useExperiment((state) => state.subject === 'chemistry')
 
   return (
@@ -64,7 +65,15 @@ export function ResultsPanel() {
 
       <div className="min-h-0 flex-1 overflow-auto p-3">
         {!results ? (
-          <p className="text-xs text-[#4b6b5a]">{t('results.empty')}</p>
+          runState === 'running' || runState === 'paused' ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+              <div className={`h-8 w-8 rounded-full border-4 border-[#dbeafe] border-t-[#2563eb] ${runState === 'running' ? 'animate-spin' : ''}`} />
+              <p className="text-sm font-semibold text-[#172554]">{t(runState === 'running' ? 'workspace.running' : 'workspace.paused')}</p>
+              <p className="text-xs text-[#536b91]">{t('workspace.runHint')}</p>
+            </div>
+          ) : (
+            <p className="text-xs text-[#4b6b5a]">{t('results.empty')}</p>
+          )
         ) : (
           <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_1fr]">
             <div>

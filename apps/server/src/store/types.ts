@@ -1,11 +1,44 @@
 import type { Connection, Experiment, Item, StoredUser, Subject, UserRole } from '../types/domain'
 
+export type PaymentProvider = 'mtn' | 'airtel'
+export type PaymentStatus = 'pending' | 'successful' | 'failed'
+
+export class PendingPaymentExistsError extends Error {
+  constructor() {
+    super('A payment is already pending for this user')
+    this.name = 'PendingPaymentExistsError'
+  }
+}
+
+export interface SchoolAccessCode {
+  id: string
+  code: string
+  schoolName: string
+  active: boolean
+  createdAt: string
+}
+
+export interface PaymentAttempt {
+  id: string
+  userId: string
+  provider: PaymentProvider
+  phone: string
+  status: PaymentStatus
+  createdAt: string
+}
+
+export interface AccessStatus {
+  schoolName: string | null
+  paidUntil: string | null
+}
+
 export interface CreateUserInput {
   name: string
   email: string
   passwordHash: string
   role: UserRole
   subjects: Subject[]
+  schoolCodeId?: string | null
 }
 
 export interface CreateExperimentInput {
@@ -27,6 +60,22 @@ export interface DataStore {
     findByEmail(email: string): Promise<StoredUser | null>
     findById(id: string): Promise<StoredUser | null>
     create(input: CreateUserInput): Promise<StoredUser>
+  }
+  schoolCodes: {
+    findActiveByCode(code: string): Promise<SchoolAccessCode | null>
+    create(schoolName: string, code: string): Promise<SchoolAccessCode>
+    deactivate(id: string): Promise<SchoolAccessCode | null>
+  }
+  access: {
+    getStatus(userId: string): Promise<AccessStatus>
+    assignSchoolCode(userId: string, codeId: string): Promise<void>
+  }
+  payments: {
+    create(userId: string, provider: PaymentProvider, phone: string): Promise<PaymentAttempt>
+    findById(id: string, userId: string): Promise<PaymentAttempt | null>
+    findPending(userId: string): Promise<PaymentAttempt | null>
+    markFailed(id: string): Promise<void>
+    complete(id: string): Promise<{ payment: PaymentAttempt; paidUntil: string } | null>
   }
   experiments: {
     listByOwner(ownerId: string): Promise<Experiment[]>

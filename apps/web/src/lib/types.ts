@@ -7,6 +7,8 @@ export type {
   ItemType,
   PropertyField,
   PropertyFieldType,
+  ReagentAddition,
+  ReagentPhase,
   Subject,
   SubjectInfo,
   User,

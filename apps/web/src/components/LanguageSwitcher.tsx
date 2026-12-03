@@ -18,7 +18,7 @@ export function LanguageSwitcher({
 
   let className = 'rounded border border-[#c7d8cd] bg-white px-2 py-1 text-xs text-[#0b3d2c] outline-none'
   if (variant === 'blue') {
-    className = 'rounded border border-[#1e3a8a] bg-black px-2 py-1 text-xs text-white outline-none'
+    className = 'rounded-lg border border-[#cbd2f7] bg-white px-2 py-1 text-xs text-[#172554] outline-none'
   } else if (dark) {
     className = 'rounded border border-[#2f6b45] bg-[#12503a] px-2 py-1 text-xs text-white outline-none'
   }

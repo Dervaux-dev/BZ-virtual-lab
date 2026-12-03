@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { validateBody } from '../lib/validate'
 import { experimentCreateSchema, experimentUpdateSchema } from '../lib/schemas'
 import { requireAuth } from '../middleware/auth'
+import { requireLabAccess } from '../middleware/requireLabAccess'
 import {
   createExperiment,
   deleteExperiment,
@@ -12,7 +13,7 @@ import {
 
 export const experimentsRouter = Router()
 
-experimentsRouter.use(requireAuth)
+experimentsRouter.use(requireAuth, requireLabAccess)
 
 experimentsRouter.get('/', async (req, res) => {
   const experiments = await listExperiments(req.user!.id)

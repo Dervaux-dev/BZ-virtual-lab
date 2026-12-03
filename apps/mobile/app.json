@@ -2,7 +2,6 @@
   "expo": {
     "name": "BZ Virtual Lab",
     "slug": "bz-virtual-lab",
-    "entryPoint": "./index.js",
     "version": "1.0.0",
     "orientation": "default",
     "scheme": "bz-lab",

@@ -8,17 +8,30 @@ const STORAGE_KEY = 'bz.session'
 interface SessionState {
   user: User | null
   token: string | null
+  isGuest: boolean
   loading: boolean
   error: string | null
   login(email: string, password: string): Promise<void>
-  register(name: string, email: string, password: string): Promise<void>
+  register(name: string, email: string, password: string, schoolCode?: string): Promise<void>
+  continueGuest(): void
   logout(): void
   clearError(): void
 }
 
 function persist(user: User, token: string): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token }))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token, isGuest: false }))
   setAuthToken(token)
+}
+
+function createGuestUser(): User {
+  return {
+    id: 'guest-local-user',
+    name: 'Offline Guest',
+    email: 'guest@offline.local',
+    role: 'student',
+    subjects: ['chemistry', 'biology', 'physics'],
+    createdAt: new Date().toISOString(),
+  }
 }
 
 function messageFor(error: unknown, fallback: string): string {
@@ -30,6 +43,7 @@ function messageFor(error: unknown, fallback: string): string {
 export const useSession = create<SessionState>((set) => ({
   user: null,
   token: null,
+  isGuest: false,
   loading: false,
   error: null,
 
@@ -38,30 +52,37 @@ export const useSession = create<SessionState>((set) => ({
     try {
       const result = await api.login({ email, password })
       persist(result.user, result.token)
-      set({ user: result.user, token: result.token, loading: false })
+      set({ user: result.user, token: result.token, isGuest: false, loading: false })
     } catch (error) {
       set({ loading: false, error: messageFor(error, 'Login failed') })
       throw error
     }
   },
 
-  async register(name, email, password) {
+  async register(name, email, password, schoolCode) {
     set({ loading: true, error: null })
     try {
-      const result = await api.register({ name, email, password })
+      const result = await api.register({ name, email, password, schoolCode })
       persist(result.user, result.token)
-      set({ user: result.user, token: result.token, loading: false })
+      set({ user: result.user, token: result.token, isGuest: false, loading: false })
     } catch (error) {
       set({ loading: false, error: messageFor(error, 'Registration failed') })
       throw error
     }
   },
 
+  continueGuest() {
+    localStorage.removeItem(STORAGE_KEY)
+    setAuthToken(null)
+    useExperiment.getState().newExperiment('chemistry')
+    set({ user: createGuestUser(), token: null, isGuest: true, error: null })
+  },
+
   logout() {
     localStorage.removeItem(STORAGE_KEY)
     setAuthToken(null)
     useExperiment.getState().newExperiment('chemistry')
-    set({ user: null, token: null, error: null })
+    set({ user: null, token: null, isGuest: false, error: null })
   },
 
   clearError() {
@@ -74,10 +95,12 @@ export function hydrateSession(): void {
   if (!raw) return
 
   try {
-    const parsed = JSON.parse(raw) as { user?: User; token?: string }
+    const parsed = JSON.parse(raw) as { user?: User; token?: string; isGuest?: boolean }
     if (parsed.user && parsed.token) {
       setAuthToken(parsed.token)
-      useSession.setState({ user: parsed.user, token: parsed.token })
+      useSession.setState({ user: parsed.user, token: parsed.token, isGuest: false })
+    } else if (parsed.user && parsed.isGuest) {
+      useSession.setState({ user: parsed.user, token: null, isGuest: true })
     }
   } catch {
     localStorage.removeItem(STORAGE_KEY)

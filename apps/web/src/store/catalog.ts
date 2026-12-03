@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { itemsForSubject, subjects as bundledSubjects } from '@bz/core'
 import { api, ApiError } from '../lib/api'
 import type { ItemType, Subject, SubjectInfo } from '../lib/types'
 
@@ -12,13 +13,16 @@ interface CatalogState {
 }
 
 export const useCatalog = create<CatalogState>((set, get) => ({
-  subjects: [],
-  itemsBySubject: {},
+  subjects: bundledSubjects,
+  itemsBySubject: {
+    chemistry: itemsForSubject('chemistry'),
+    biology: itemsForSubject('biology'),
+    physics: itemsForSubject('physics'),
+  },
   loadingSubject: null,
   error: null,
 
   async loadSubjects() {
-    if (get().subjects.length > 0) return
     try {
       const subjects = await api.getSubjects()
       set({ subjects, error: null })
