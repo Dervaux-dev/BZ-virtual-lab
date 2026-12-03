@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: #f4f5ff;
+  color: #172554;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+@keyframes bz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
