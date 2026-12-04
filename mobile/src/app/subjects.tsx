@@ -25,6 +25,7 @@ export default function SubjectsScreen() {
   const hydrated = useSession((state) => state.hydrated)
   const logout = useSession((state) => state.logout)
   const [verifiedToken, setVerifiedToken] = useState<string | null>(null)
+  const [trialDaysRemaining, setTrialDaysRemaining] = useState(0)
   const accessChecked = hydrated && (isGuest || Boolean(token && verifiedToken === token))
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export default function SubjectsScreen() {
       .then((status) => {
         if (!active) return
         if (status.hasAccess) {
+          setTrialDaysRemaining(status.onTrial ? status.trialDaysRemaining : 0)
           setVerifiedToken(token)
         } else {
           router.replace('/subscribe')
@@ -108,7 +110,15 @@ export default function SubjectsScreen() {
         {isGuest ? (
           <View style={styles.offlineBanner}>
             <Text style={styles.offlineBannerText}>
-              ⚡ {t('settings.offlineMode')} — all 3 science subjects and virtual labs work without internet.
+              {t('settings.offlineMode')} - all 3 science subjects and virtual labs work without internet.
+            </Text>
+          </View>
+        ) : null}
+
+        {trialDaysRemaining > 0 ? (
+          <View style={styles.trialBanner}>
+            <Text style={styles.trialBannerText}>
+              {t('subjects.trialDaysLeft', { days: trialDaysRemaining })}
             </Text>
           </View>
         ) : null}
@@ -236,6 +246,19 @@ const styles = StyleSheet.create({
   },
   offlineBannerText: {
     color: '#065f46',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  trialBanner: {
+    backgroundColor: '#eef2ff',
+    borderWidth: 1,
+    borderColor: '#c7d2fe',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 20,
+  },
+  trialBannerText: {
+    color: '#3730a3',
     fontSize: 13,
     fontWeight: '600',
   },

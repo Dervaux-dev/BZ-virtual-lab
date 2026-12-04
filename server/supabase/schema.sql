@@ -25,12 +25,14 @@ create table if not exists profiles (
   subjects text[] not null default '{}',
   school_code_id uuid references school_access_codes (id),
   paid_until timestamptz,
+  trial_ends_at timestamptz,
   created_at timestamptz not null default now()
 );
 
 alter table profiles
   add column if not exists school_code_id uuid references school_access_codes (id),
-  add column if not exists paid_until timestamptz;
+  add column if not exists paid_until timestamptz,
+  add column if not exists trial_ends_at timestamptz;
 
 create table if not exists experiments (
   id uuid primary key default gen_random_uuid(),

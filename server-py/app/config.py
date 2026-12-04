@@ -16,6 +16,7 @@ class Settings:
     data_file: str = _env("BZ_DATA_FILE")
     auto_migrate: bool = _env("AUTO_MIGRATE", "1").lower() in {"1", "true", "yes"}
     school_admin_api_key: str = _env("SCHOOL_ADMIN_API_KEY")
+    trial_days: int = int(_env("TRIAL_DAYS", "30") or "30")
     mtn_momo_base_url: str = _env("MTN_MOMO_BASE_URL", "https://sandbox.momodeveloper.mtn.com")
     mtn_momo_target_environment: str = _env("MTN_MOMO_TARGET_ENVIRONMENT", "sandbox")
     mtn_momo_subscription_key: str = _env("MTN_MOMO_SUBSCRIPTION_KEY")

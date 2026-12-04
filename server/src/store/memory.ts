@@ -21,7 +21,10 @@ export function createMemoryStore(): DataStore {
   const experiments = new Map<string, Experiment>()
   const schoolCodes = new Map<string, SchoolAccessCode>()
   const schoolCodesByCode = new Map<string, string>()
-  const accessByUser = new Map<string, { schoolCodeId: string | null; paidUntil: string | null }>()
+  const accessByUser = new Map<
+    string,
+    { schoolCodeId: string | null; paidUntil: string | null; trialEndsAt: string | null }
+  >()
   const payments = new Map<string, PaymentAttempt>()
   const paidPayments = new Set<string>()
 
@@ -51,6 +54,7 @@ export function createMemoryStore(): DataStore {
         accessByUser.set(user.id, {
           schoolCodeId: input.schoolCodeId ?? null,
           paidUntil: null,
+          trialEndsAt: null,
         })
         return user
       },
@@ -88,12 +92,18 @@ export function createMemoryStore(): DataStore {
         return {
           schoolName: schoolCode?.active ? schoolCode.schoolName : null,
           paidUntil: access?.paidUntil ?? null,
+          trialEndsAt: access?.trialEndsAt ?? null,
         }
       },
       async assignSchoolCode(userId, codeId) {
         const access = accessByUser.get(userId)
         if (!access) throw new Error('Cannot assign school access to an unknown user')
         access.schoolCodeId = codeId
+      },
+      async startTrial(userId, trialEndsAt) {
+        const access = accessByUser.get(userId)
+        if (!access) throw new Error('Cannot start a trial for an unknown user')
+        access.trialEndsAt = trialEndsAt
       },
     },
     payments: {

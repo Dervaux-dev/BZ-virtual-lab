@@ -1,4 +1,5 @@
 import hmac
+import math
 import secrets
 from datetime import datetime, timezone
 from typing import Any
@@ -39,12 +40,32 @@ def get_billing_status(user_id: str) -> dict[str, Any]:
     store = get_store()
     access = store.get_access_status(user_id)
     paid_until = _active_paid_until(access.get("paidUntil"))
+    trial_ends_at = _active_paid_until(access.get("trialEndsAt"))
+    trial_days_remaining = 0
+    if trial_ends_at:
+        expires = datetime.fromisoformat(trial_ends_at)
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        seconds_left = (expires - datetime.now(timezone.utc)).total_seconds()
+        trial_days_remaining = max(1, math.ceil(seconds_left / 86400))
+    on_trial = bool(trial_ends_at)
     pending_payment = store.find_pending_payment(user_id)
     return {
-        "hasAccess": bool(access.get("schoolName") or paid_until),
-        "method": "school" if access.get("schoolName") else "subscription" if paid_until else None,
+        "hasAccess": bool(access.get("schoolName") or paid_until or on_trial),
+        "method": (
+            "school"
+            if access.get("schoolName")
+            else "subscription"
+            if paid_until
+            else "trial"
+            if on_trial
+            else None
+        ),
         "schoolName": access.get("schoolName"),
         "paidUntil": paid_until,
+        "trialEndsAt": trial_ends_at,
+        "onTrial": on_trial,
+        "trialDaysRemaining": trial_days_remaining,
         "pendingPayment": to_public_payment(pending_payment) if pending_payment else None,
     }
 

@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { api } from '../../lib/api'
+import { APP_DOWNLOAD_URL } from '../../lib/config'
 import { useCatalog } from '../../store/catalog'
 import { useSession } from '../../store/session'
 
@@ -14,10 +16,28 @@ export function SubjectPage() {
   const user = useSession((state) => state.user)
   const isGuest = useSession((state) => state.isGuest)
   const logout = useSession((state) => state.logout)
+  const [onTrial, setOnTrial] = useState(false)
+  const [trialDaysRemaining, setTrialDaysRemaining] = useState(0)
 
   useEffect(() => {
     if (!isGuest) void loadSubjects()
   }, [isGuest, loadSubjects])
+
+  useEffect(() => {
+    if (isGuest) return
+    let active = true
+    void api
+      .getBillingStatus()
+      .then((status) => {
+        if (!active) return
+        setOnTrial(status.onTrial)
+        setTrialDaysRemaining(status.trialDaysRemaining)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [isGuest])
 
   const handleLogout = (): void => {
     logout()
@@ -32,6 +52,14 @@ export function SubjectPage() {
             {t('app.name')}
           </p>
           <div className="ml-auto flex items-center gap-3">
+            <a
+              href={APP_DOWNLOAD_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg bg-[#6268d9] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5359c4]"
+            >
+              {t('subjects.downloadApp')}
+            </a>
             <LanguageSwitcher />
             {user && (
               <span className="text-sm text-[#6470a3]">
@@ -53,6 +81,12 @@ export function SubjectPage() {
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6268d9]">Science library</p>
         <h1 className="mt-2 text-3xl font-bold text-[#172554]">{t('subjects.title')}</h1>
         <p className="mt-2 text-sm text-[#6470a3]">{t('subjects.subtitle')}</p>
+
+        {onTrial && (
+          <p className="mt-4 rounded-lg border border-[#c7d2fe] bg-[#eef2ff] px-4 py-3 text-sm font-medium text-[#3730a3]">
+            {t('subjects.trialDaysLeft', { days: trialDaysRemaining })}
+          </p>
+        )}
 
         {error && (
           <p className="mt-6 rounded-md border border-[#f0c9c9] bg-[#fdecec] px-4 py-3 text-sm text-[#a12d2d]">

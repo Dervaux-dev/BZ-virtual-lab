@@ -12,9 +12,11 @@
       "expo-secure-store"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bzvirtuallab.app"
     },
     "android": {
+      "package": "com.bzvirtuallab.app",
       "adaptiveIcon": {
         "backgroundColor": "#0b1c42",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -25,6 +27,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0001eff3-01e3-4a1c-bd50-d91c3f5c8515"
+      }
+    },
+    "owner": "inezayvesdelvo"
   }
 }

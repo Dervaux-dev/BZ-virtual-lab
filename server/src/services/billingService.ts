@@ -32,16 +32,33 @@ function toPublicPayment(payment: PaymentAttempt): PublicPayment {
 export async function getBillingStatus(userId: string) {
   const store = getStore()
   const access = await store.access.getStatus(userId)
-  const paidUntil = access.paidUntil && new Date(access.paidUntil) > new Date()
+  const now = new Date()
+  const paidUntil = access.paidUntil && new Date(access.paidUntil) > now
     ? access.paidUntil
     : null
+  const trialEndsAt = access.trialEndsAt && new Date(access.trialEndsAt) > now
+    ? access.trialEndsAt
+    : null
+  const onTrial = Boolean(trialEndsAt)
+  const trialDaysRemaining = trialEndsAt
+    ? Math.max(1, Math.ceil((new Date(trialEndsAt).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
+    : 0
   const pendingPayment = await store.payments.findPending(userId)
 
   return {
-    hasAccess: Boolean(access.schoolName || paidUntil),
-    method: access.schoolName ? 'school' as const : paidUntil ? 'subscription' as const : null,
+    hasAccess: Boolean(access.schoolName || paidUntil || onTrial),
+    method: access.schoolName
+      ? 'school' as const
+      : paidUntil
+        ? 'subscription' as const
+        : onTrial
+          ? 'trial' as const
+          : null,
     schoolName: access.schoolName,
     paidUntil,
+    trialEndsAt,
+    onTrial,
+    trialDaysRemaining,
     pendingPayment: pendingPayment ? toPublicPayment(pendingPayment) : null,
   }
 }

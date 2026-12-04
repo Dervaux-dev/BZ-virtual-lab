@@ -58,9 +58,12 @@ export interface ExperimentPayload {
 
 export interface BillingStatus {
   hasAccess: boolean
-  method: 'school' | 'subscription' | null
+  method: 'school' | 'trial' | 'subscription' | null
   schoolName: string | null
   paidUntil: string | null
+  trialEndsAt: string | null
+  onTrial: boolean
+  trialDaysRemaining: number
   pendingPayment: PaymentSummary | null
 }
 

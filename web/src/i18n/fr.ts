@@ -62,6 +62,8 @@ const fr = {
     physics: 'Physique',
     physicsDesc: 'Mécanique, électricité et optique.',
     open: 'Ouvrir',
+    downloadApp: "Télécharger l'application",
+    trialDaysLeft: "Essai gratuit : {{days}} jours restants",
   },
   toolbar: {
     new: 'Nouveau',
