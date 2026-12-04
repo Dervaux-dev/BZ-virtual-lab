@@ -55,6 +55,11 @@ export async function registerUser(input: RegisterInput): Promise<{ user: User; 
     schoolCodeId: schoolCode?.id ?? null,
   })
 
+  if (!schoolCode && env.trialDays > 0) {
+    const trialEndsAt = new Date(Date.now() + env.trialDays * 24 * 60 * 60 * 1000).toISOString()
+    await store.access.startTrial(user.id, trialEndsAt)
+  }
+
   return { user: toPublicUser(user), token: signToken(user) }
 }
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { APP_DOWNLOAD_URL } from '../../lib/config'
 import { useSession } from '../../store/session'
 
 const inputClass =
@@ -59,9 +60,19 @@ export function AuthPage() {
             <p className="text-lg font-bold tracking-tight text-[#172554]">{t('app.name')}</p>
             <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-[#6268d9]">Virtual Lab</p>
           </div>
-          <span className="hidden rounded-full bg-[#eceeff] px-4 py-2 text-xs font-semibold text-[#6268d9] sm:inline">
-            Rwanda Science Education
-          </span>
+          <div className="flex items-center gap-2">
+            <a
+              href={APP_DOWNLOAD_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full bg-[#6268d9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5359c4]"
+            >
+              {t('subjects.downloadApp')}
+            </a>
+            <span className="hidden rounded-full bg-[#eceeff] px-4 py-2 text-xs font-semibold text-[#6268d9] sm:inline">
+              Rwanda Science Education
+            </span>
+          </div>
         </div>
       </header>
 

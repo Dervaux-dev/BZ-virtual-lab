@@ -56,6 +56,9 @@ class DataStore:
     def assign_school_code(self, user_id: str, code_id: str) -> None:
         raise NotImplementedError
 
+    def start_trial(self, user_id: str, trial_ends_at: str) -> None:
+        raise NotImplementedError
+
     def create_payment(self, user_id: str, provider: str, phone: str) -> dict[str, Any]:
         raise NotImplementedError
 
@@ -153,6 +156,7 @@ class MemoryStore(DataStore):
         self.access[user["id"]] = {
             "schoolCodeId": user["schoolCodeId"],
             "paidUntil": None,
+            "trialEndsAt": None,
         }
         self._save()
         return user
@@ -190,6 +194,7 @@ class MemoryStore(DataStore):
         return {
             "schoolName": school_code["schoolName"] if school_code and school_code["active"] else None,
             "paidUntil": access.get("paidUntil"),
+            "trialEndsAt": access.get("trialEndsAt"),
         }
 
     def assign_school_code(self, user_id: str, code_id: str) -> None:
@@ -197,6 +202,13 @@ class MemoryStore(DataStore):
         if access is None:
             raise ValueError("Cannot assign school access to an unknown user")
         access["schoolCodeId"] = code_id
+        self._save()
+
+    def start_trial(self, user_id: str, trial_ends_at: str) -> None:
+        access = self.access.get(user_id)
+        if access is None:
+            raise ValueError("Cannot start a trial for an unknown user")
+        access["trialEndsAt"] = trial_ends_at
         self._save()
 
     def create_payment(self, user_id: str, provider: str, phone: str) -> dict[str, Any]:
@@ -436,7 +448,7 @@ class PostgresStore(DataStore):
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT u.paid_until, sc.school_name
+                SELECT u.paid_until, u.trial_ends_at, sc.school_name
                 FROM users u
                 LEFT JOIN school_codes sc ON sc.id = u.school_code_id AND sc.active = TRUE
                 WHERE u.id = %s
@@ -445,10 +457,11 @@ class PostgresStore(DataStore):
             )
             row = cursor.fetchone()
             if not row:
-                return {"schoolName": None, "paidUntil": None}
+                return {"schoolName": None, "paidUntil": None, "trialEndsAt": None}
             return {
                 "schoolName": row["school_name"],
                 "paidUntil": self._iso(row["paid_until"]),
+                "trialEndsAt": self._iso(row["trial_ends_at"]),
             }
 
     def assign_school_code(self, user_id: str, code_id: str) -> None:
@@ -456,6 +469,13 @@ class PostgresStore(DataStore):
             cursor.execute(
                 "UPDATE users SET school_code_id = %s WHERE id = %s",
                 (code_id, user_id),
+            )
+
+    def start_trial(self, user_id: str, trial_ends_at: str) -> None:
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE users SET trial_ends_at = %s WHERE id = %s",
+                (trial_ends_at, user_id),
             )
 
     def create_payment(self, user_id: str, provider: str, phone: str) -> dict[str, Any]:

@@ -30,6 +30,7 @@ export interface PaymentAttempt {
 export interface AccessStatus {
   schoolName: string | null
   paidUntil: string | null
+  trialEndsAt: string | null
 }
 
 export interface CreateUserInput {
@@ -69,6 +70,7 @@ export interface DataStore {
   access: {
     getStatus(userId: string): Promise<AccessStatus>
     assignSchoolCode(userId: string, codeId: string): Promise<void>
+    startTrial(userId: string, trialEndsAt: string): Promise<void>
   }
   payments: {
     create(userId: string, provider: PaymentProvider, phone: string): Promise<PaymentAttempt>

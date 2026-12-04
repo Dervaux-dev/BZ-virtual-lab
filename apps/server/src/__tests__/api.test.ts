@@ -197,15 +197,32 @@ describe('auth', () => {
 })
 
 describe('experiments', () => {
-  it('blocks server-backed labs without a school code or paid subscription', async () => {
+  it('gives new accounts a free trial then blocks after it expires', async () => {
     const registered = await request(app).post('/api/auth/register').send({
       name: 'Unpaid Student',
       email: uniqueEmail(),
       password: 'secret123',
     })
+    const token = registered.body.data.token as string
+    const userId = registered.body.data.user.id as string
+
+    const status = await request(app)
+      .get('/api/billing/status')
+      .set('Authorization', `Bearer ${token}`)
+    expect(status.body.data.onTrial).toBe(true)
+    expect(status.body.data.method).toBe('trial')
+    expect(status.body.data.trialDaysRemaining).toBeGreaterThanOrEqual(Math.max(1, env.trialDays - 1))
+
+    const allowed = await request(app)
+      .get('/api/experiments')
+      .set('Authorization', `Bearer ${token}`)
+    expect(allowed.status).toBe(200)
+
+    await getStore().access.startTrial(userId, new Date(Date.now() - 1000).toISOString())
+
     const response = await request(app)
       .get('/api/experiments')
-      .set('Authorization', `Bearer ${registered.body.data.token}`)
+      .set('Authorization', `Bearer ${token}`)
     expect(response.status).toBe(402)
     expect(response.body.error.code).toBe('SUBSCRIPTION_REQUIRED')
   })

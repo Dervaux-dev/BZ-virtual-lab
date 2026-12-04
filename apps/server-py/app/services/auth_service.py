@@ -65,6 +65,9 @@ def register_user(payload: Any) -> dict[str, Any]:
         subjects=[],
         school_code_id=school_code_id,
     )
+    if not school_code_id and settings.trial_days > 0:
+        trial_ends_at = (datetime.now(timezone.utc) + timedelta(days=settings.trial_days)).isoformat()
+        store.start_trial(user["id"], trial_ends_at)
     return {"user": to_public_user(user), "token": create_access_token({"sub": user["id"]})}
 
 

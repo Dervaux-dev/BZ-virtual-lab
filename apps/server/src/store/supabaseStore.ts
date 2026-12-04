@@ -25,6 +25,7 @@ interface ProfileRow {
   created_at: string
   school_code_id: string | null
   paid_until: string | null
+  trial_ends_at: string | null
 }
 
 interface SchoolCodeRow {
@@ -179,9 +180,13 @@ export function createSupabaseStore(): DataStore {
       async getStatus(userId): Promise<AccessStatus> {
         const profileResult = await db
           .from('profiles')
-          .select('school_code_id, paid_until')
+          .select('school_code_id, paid_until, trial_ends_at')
           .eq('id', userId)
-          .maybeSingle<{ school_code_id: string | null; paid_until: string | null }>()
+          .maybeSingle<{
+            school_code_id: string | null
+            paid_until: string | null
+            trial_ends_at: string | null
+          }>()
         const profile = assertOk(profileResult)
         if (!profile) throw new Error('Supabase error: profile not found while reading access')
 
@@ -196,7 +201,21 @@ export function createSupabaseStore(): DataStore {
           if (code?.active) schoolName = code.school_name
         }
 
-        return { schoolName, paidUntil: profile.paid_until }
+        return {
+          schoolName,
+          paidUntil: profile.paid_until,
+          trialEndsAt: profile.trial_ends_at,
+        }
+      },
+      async startTrial(userId, trialEndsAt) {
+        const result = await db
+          .from('profiles')
+          .update({ trial_ends_at: trialEndsAt })
+          .eq('id', userId)
+          .select('id')
+          .maybeSingle<{ id: string }>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: profile not found while starting trial')
       },
       async assignSchoolCode(userId, codeId) {
         const result = await db

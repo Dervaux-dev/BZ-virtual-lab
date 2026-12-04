@@ -63,6 +63,8 @@ export const en = {
     physics: 'Physics',
     physicsDesc: 'Mechanics, electricity and optics experiments.',
     open: 'Open lab',
+    downloadApp: 'Download app',
+    trialDaysLeft: 'Free trial: {{days}} days left',
   },
   toolbar: {
     new: 'New',

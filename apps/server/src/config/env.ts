@@ -1,6 +1,7 @@
 import 'dotenv/config'
 
 const storage = (process.env.STORAGE ?? '').trim().toLowerCase()
+const parsedTrialDays = Number(process.env.TRIAL_DAYS ?? 30)
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -12,6 +13,7 @@ export const env = {
   supabaseUrl: (process.env.SUPABASE_URL ?? '').trim(),
   supabaseServiceRoleKey: (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim(),
   schoolAdminApiKey: (process.env.SCHOOL_ADMIN_API_KEY ?? '').trim(),
+  trialDays: Number.isFinite(parsedTrialDays) ? Math.max(0, Math.floor(parsedTrialDays)) : 30,
   mtnMomoBaseUrl: (process.env.MTN_MOMO_BASE_URL ?? 'https://sandbox.momodeveloper.mtn.com').trim(),
   mtnMomoTargetEnvironment: (process.env.MTN_MOMO_TARGET_ENVIRONMENT ?? 'sandbox').trim(),
   mtnMomoSubscriptionKey: (process.env.MTN_MOMO_SUBSCRIPTION_KEY ?? '').trim(),

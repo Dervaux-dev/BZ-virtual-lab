@@ -1,4 +1,4 @@
-import type { Experiment, Item, RunLogEntry, RunReading, RunResult, SimulationEngine } from '../types'
+import type { Item, RunLogEntry, RunReading, RunResult, SimulationEngine } from '../types'
 
 function stringProp(item: Item, key: string, fallback: string): string {
   const value = item.props[key]

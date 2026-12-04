@@ -63,6 +63,8 @@ export const rw = {
     physics: 'Fiziki',
     physicsDesc: 'Imbaraga, amashanyarazi n amavuta.',
     open: 'Fungura',
+    downloadApp: 'Pakua porogaramu',
+    trialDaysLeft: 'Igihe cyo kugerageza ku buntu: iminsi {{days}} isigaye',
   },
   toolbar: {
     new: 'Gishya',

@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,6 +9,11 @@ from app.services import payment_providers
 from app.services.store import MemoryStore, get_store, set_store
 
 client = TestClient(app)
+
+
+def expire_trial(user_id):
+    past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    get_store().start_trial(user_id, past)
 
 
 @pytest.fixture(autouse=True)
@@ -95,6 +102,9 @@ def test_school_access_and_science_experiment():
         "method": "school",
         "schoolName": "Kigali Science Academy",
         "paidUntil": None,
+        "trialEndsAt": None,
+        "onTrial": False,
+        "trialDaysRemaining": 0,
         "pendingPayment": None,
     }
 
@@ -150,7 +160,17 @@ def test_school_access_and_science_experiment():
 
 def test_experiments_require_access():
     data = register(email="unpaid@kigali.rw")
-    response = client.get("/api/experiments", headers=auth_headers(data["token"]))
+    headers = auth_headers(data["token"])
+
+    trial = client.get("/api/billing/status", headers=headers).json()["data"]
+    assert trial["onTrial"] is True
+    assert trial["method"] == "trial"
+    assert trial["trialDaysRemaining"] >= max(1, settings.trial_days - 1)
+
+    assert client.get("/api/experiments", headers=headers).status_code == 200
+
+    expire_trial(data["user"]["id"])
+    response = client.get("/api/experiments", headers=headers)
     assert response.status_code == 402
     assert response.json()["error"]["code"] == "SUBSCRIPTION_REQUIRED"
 
@@ -171,6 +191,7 @@ def test_school_code_admin_and_redeem(monkeypatch):
 
     data = register(email="redeem@kigali.rw")
     headers = auth_headers(data["token"])
+    expire_trial(data["user"]["id"])
     applied = client.post("/api/billing/school-code", json={"code": code["code"].lower()}, headers=headers)
     assert applied.status_code == 200
     assert applied.json()["data"]["schoolName"] == "Kigali School"
@@ -190,6 +211,7 @@ def test_mobile_money_payment_flow(monkeypatch):
 
     data = register(email="momo@kigali.rw")
     headers = auth_headers(data["token"])
+    expire_trial(data["user"]["id"])
 
     payment = client.post(
         "/api/billing/payments",

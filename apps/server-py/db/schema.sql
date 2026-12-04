@@ -15,8 +15,11 @@ CREATE TABLE IF NOT EXISTS users (
     subjects JSONB NOT NULL DEFAULT '[]'::jsonb,
     school_code_id UUID REFERENCES school_codes(id),
     paid_until TIMESTAMPTZ,
+    trial_ends_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS payments (
     id UUID PRIMARY KEY,
