@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install",
-  "buildCommand": "npm run build",
+  "installCommand": "npm --prefix ../.. ci",
+  "buildCommand": "npm --prefix ../.. run build --workspace=@bz/core && npm --prefix ../.. run build --workspace=bz-virtual-lab-frontend",
   "outputDirectory": "dist"
 }
