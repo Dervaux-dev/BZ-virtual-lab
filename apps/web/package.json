@@ -15,7 +15,7 @@
     "@babylonjs/core": "^9.38.0",
     "@babylonjs/gui": "^9.38.0",
     "@babylonjs/loaders": "^9.38.0",
-    "@bz/core": "file:../../packages/core",
+    "@bz/core": "*",
     "chart.js": "^4.4.4",
     "i18next": "^23.15.1",
     "konva": "^9.3.16",
