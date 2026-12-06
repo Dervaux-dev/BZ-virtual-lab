@@ -19,7 +19,11 @@ interface SessionState {
 }
 
 function persist(user: User, token: string): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token, isGuest: false }))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token, isGuest: false }))
+  } catch {
+    // Private mode / blocked storage: the in-memory session still works.
+  }
   setAuthToken(token)
 }
 
@@ -72,10 +76,17 @@ export const useSession = create<SessionState>((set) => ({
   },
 
   continueGuest() {
-    localStorage.removeItem(STORAGE_KEY)
+    const user = createGuestUser()
+    // Persist the guest session so a reload while offline returns straight to
+    // the lab instead of the sign-in screen.
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token: null, isGuest: true }))
+    } catch {
+      // Storage can be blocked (private mode); guest mode still works for this tab.
+    }
     setAuthToken(null)
     useExperiment.getState().newExperiment('chemistry')
-    set({ user: createGuestUser(), token: null, isGuest: true, error: null })
+    set({ user, token: null, isGuest: true, error: null })
   },
 
   logout() {

@@ -10,6 +10,7 @@ import type {
 } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || '/api'
+const REQUEST_TIMEOUT_MS = 15000
 
 let authToken: string | null = null
 
@@ -34,7 +35,27 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (authToken) headers.Authorization = `Bearer ${authToken}`
 
-  const response = await fetch(`${BASE}${path}`, { ...init, headers })
+  // A dead network can leave fetch pending for a long time; fail fast so the
+  // UI can show an offline state instead of an endless loading screen.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  let response: Response
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers,
+      signal: init.signal ?? controller.signal,
+    })
+  } catch (error) {
+    throw new ApiError(
+      error instanceof DOMException && error.name === 'AbortError'
+        ? 'The server did not respond. Check your connection.'
+        : 'You appear to be offline. Check your connection.',
+      0,
+    )
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (response.status === 204) return undefined as T
 
@@ -44,6 +65,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     throw new ApiError(payload?.error?.message ?? `Request failed (${response.status})`, response.status)
+  }
+
+  if (payload === null) {
+    // A 200 without a JSON body usually means a misrouted request (for example
+    // an SPA fallback answering /api). Treat it as a transient outage, not as
+    // a definitive "no access" answer.
+    throw new ApiError('Unexpected server response. Check the API configuration.', 0)
   }
 
   return (payload?.data ?? payload) as T

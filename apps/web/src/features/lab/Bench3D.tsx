@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents'
@@ -299,7 +299,7 @@ export function Bench3D({ subject, onError }: Bench3DProps) {
   const simulationSpeed = useExperiment((state) => state.simulationSpeed)
   const pour = useExperiment((state) => state.pour)
   const itemsBySubject = useCatalog((state) => state.itemsBySubject)
-  const types = itemsBySubject[subject] ?? []
+  const types = useMemo(() => itemsBySubject[subject] ?? [], [itemsBySubject, subject])
   const runStateRef = useRef(runState)
   const runProgressRef = useRef(runProgress)
   const simulationSpeedRef = useRef(simulationSpeed)
@@ -319,6 +319,7 @@ export function Bench3D({ subject, onError }: Bench3DProps) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    const nodes = nodesRef.current
 
     let engine: Engine
     try {
@@ -519,7 +520,7 @@ export function Bench3D({ subject, onError }: Bench3DProps) {
       engineRef.current = null
       sceneRef.current = null
       cameraRef.current = null
-      nodesRef.current.clear()
+      nodes.clear()
     }
   }, [itemsBySubject, onError, subject])
 

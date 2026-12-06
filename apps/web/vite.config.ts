@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@bz/core': fileURLToPath(
-        new URL('../../packages/core/src/index.ts', import.meta.url),
+        new URL('../packages/core/src/index.ts', import.meta.url),
       ),
     },
   },
@@ -18,6 +18,21 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    // Bench3D is lazy-loaded only when the user selects 3D mode; its Babylon.js
+    // chunk is intentionally large, so don't warn about that known case.
+    chunkSizeWarningLimit: 1400,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          charts: ['chart.js', 'react-chartjs-2'],
+          konva: ['konva', 'react-konva'],
+          i18n: ['i18next', 'react-i18next'],
+        },
       },
     },
   },

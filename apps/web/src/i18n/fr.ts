@@ -127,6 +127,17 @@ const fr = {
     },
   },
   workspace: {
+    circuitTitle: 'Banc de circuit',
+    circuitHint: 'Reliez les composants avec des fils, puis lancez le circuit.',
+    physicsTitle: 'Banc de physique',
+    physicsHint: 'Ajoutez du matériel de mécanique, puis lancez l’expérience.',
+    mechanicsTitle: 'Banc de mécanique',
+    mechanicsHint: 'Ajustez le montage, puis lancez l’expérience.',
+    chemistryTitle: 'Banc de chimie',
+    chemistryHint: 'Ajoutez de la verrerie et des réactifs, puis lancez la réaction.',
+    biologyTitle: 'Banc de biologie',
+    biologyHint: 'Placez un échantillon sur la platine, puis lancez l’observation.',
+    wires: '{{count}} fils',
     hint: 'Glissez des éléments depuis la bibliothèque, puis sélectionnez-en un pour le modifier.',
     title3d: 'Espace de travail 3D',
     hint3d: 'Glisser pour tourner · Molette pour zoomer · Clic droit pour déplacer la vue',
@@ -173,6 +184,13 @@ const fr = {
   errors: {
     catalog: 'Impossible de charger la bibliothèque. Le backend est-il lancé ?',
     generic: 'La requête a échoué.',
+    appCrashTitle: 'Une erreur est survenue',
+    appCrashBody: 'Le laboratoire a rencontré une erreur inattendue. Rechargez la page pour continuer.',
+    reload: 'Recharger',
+    backToSubjects: 'Retour aux matières',
+  },
+  offline: {
+    notice: 'Mode hors ligne — le laboratoire continue de fonctionner sur cet appareil.',
   },
   items: {
     water: 'Eau',

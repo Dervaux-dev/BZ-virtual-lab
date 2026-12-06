@@ -127,6 +127,17 @@ const en = {
     },
   },
   workspace: {
+    circuitTitle: 'Circuit bench',
+    circuitHint: 'Connect components with wires, then run the circuit.',
+    physicsTitle: 'Physics bench',
+    physicsHint: 'Add mechanics equipment, then run the experiment.',
+    mechanicsTitle: 'Mechanics bench',
+    mechanicsHint: 'Adjust the setup, then run the experiment.',
+    chemistryTitle: 'Chemistry bench',
+    chemistryHint: 'Add glassware and reagents, then run the reaction.',
+    biologyTitle: 'Biology bench',
+    biologyHint: 'Place a specimen on the stage, then run the observation.',
+    wires: '{{count}} wires',
     hint: 'Drag items from the library, then select one to edit it.',
     title3d: '3D Laboratory Workspace',
     hint3d: 'Drag objects to position · Double-click a burner to ignite · Scroll to zoom · Right-drag to view',
@@ -218,6 +229,13 @@ const en = {
   errors: {
     catalog: 'Could not load the library. Is the backend running?',
     generic: 'Request failed.',
+    appCrashTitle: 'Something went wrong',
+    appCrashBody: 'The lab hit an unexpected error. Reload the page to continue.',
+    reload: 'Reload',
+    backToSubjects: 'Back to subjects',
+  },
+  offline: {
+    notice: 'Offline mode — the lab keeps working on this device.',
   },
 }
 

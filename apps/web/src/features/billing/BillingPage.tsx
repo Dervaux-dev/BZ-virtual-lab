@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../../store/session'
@@ -37,7 +37,7 @@ export function BillingPage() {
     }
   }, [navigate, t])
 
-  const checkPayment = async (id: string): Promise<void> => {
+  const checkPayment = useCallback(async (id: string): Promise<void> => {
     try {
       const result = await api.checkPayment(id)
       setPayment(result.payment)
@@ -50,15 +50,18 @@ export function BillingPage() {
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : t('billing.statusUnavailable'))
     }
-  }
+  }, [navigate, t])
+
+  const paymentId = payment?.id
+  const paymentStatus = payment?.status
 
   useEffect(() => {
-    if (!payment || payment.status !== 'pending') return
+    if (!paymentId || paymentStatus !== 'pending') return
     const timer = window.setInterval(() => {
-      void checkPayment(payment.id)
+      void checkPayment(paymentId)
     }, 5000)
     return () => window.clearInterval(timer)
-  }, [payment?.id, payment?.status])
+  }, [paymentId, paymentStatus, checkPayment])
 
   const handleApplyCode = async (event: FormEvent): Promise<void> => {
     event.preventDefault()

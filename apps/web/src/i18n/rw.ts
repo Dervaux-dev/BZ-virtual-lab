@@ -127,6 +127,17 @@ const rw = {
     },
   },
   workspace: {
+    circuitTitle: 'Ikibaho cy’umurongo w’amashanyarazi',
+    circuitHint: 'Huza ibice n’insinga, hanyuma utangize umurongo.',
+    physicsTitle: 'Ikibaho cya fiziki',
+    physicsHint: 'Ongeraho ibikoresho bya mekaniki, hanyuma utangize ubushakashatsi.',
+    mechanicsTitle: 'Ikibaho cya mekaniki',
+    mechanicsHint: 'Hindura gahunda, hanyuma utangize ubushakashatsi.',
+    chemistryTitle: 'Ikibaho cya shimi',
+    chemistryHint: 'Ongeraho ibikoresho n’ibinyabutabire, hanyuma utangize imikorere.',
+    biologyTitle: 'Ikibaho cya biyoloji',
+    biologyHint: 'Shyira icyitegererezo ku ruhande, hanyuma utangize iperereza.',
+    wires: 'insinga {{count}}',
     hint: 'Kurura ibikoresho uva mu bubiko, uhitemo kimwe kugira ngo uhindure.',
     title3d: 'Ahakorerwa muri 3D',
     hint3d: 'Kurura kugira ngo uhindure icyerekezo · Kanda kugira ngo wegerwe · Kanda iburyo kugira ngo wimure uburyo',
@@ -173,6 +184,13 @@ const rw = {
   errors: {
     catalog: 'Ntibyakunze kubona ububiko. Reba ko backend ikora.',
     generic: 'Ibyasabwe ntibyakunze.',
+    appCrashTitle: 'Hari ikibazo cyabaye',
+    appCrashBody: 'Laboratwari yahuye n’ikibazo gitunguranye. Ongera upakire paji kugira ngo ukomeze.',
+    reload: 'Ongera upakire',
+    backToSubjects: 'Subira ku masomo',
+  },
+  offline: {
+    notice: 'Nta murandasi — laboratwari ikomeza gukora kuri iki gikoresho.',
   },
   items: {
     water: 'Amazi',
