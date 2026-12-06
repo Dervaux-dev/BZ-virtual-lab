@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p ../../packages/core/tsconfig.cjs.json && tsc -p ../../packages/core/tsconfig.esm.json && tsc -p tsconfig.json",
+    "build": "tsc -p ../packages/core/tsconfig.cjs.json && tsc -p ../packages/core/tsconfig.esm.json && tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -16,7 +16,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@bz/core": "file:../../packages/core",
+    "@bz/core": "file:../packages/core",
     "@supabase/supabase-js": "^2.45.4",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
