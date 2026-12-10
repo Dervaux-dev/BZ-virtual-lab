@@ -1,9 +1,11 @@
 import {
+  BarController,
   BarElement,
   CategoryScale,
   Chart as ChartJS,
   Legend,
   LinearScale,
+  LineController,
   LineElement,
   PointElement,
   Tooltip,
@@ -14,7 +16,17 @@ import { Chart } from 'react-chartjs-2'
 import type { RunChart } from '../../simulation'
 import { useExperiment } from '../../store/experiment'
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, Tooltip, Legend)
+ChartJS.register(
+  BarController,
+  BarElement,
+  CategoryScale,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+)
 
 const COLORS = ['#2f6b45', '#17a2dc', '#c99a00', '#a12d2d']
 const CHEMISTRY_COLORS = ['#2563eb', '#f43f5e', '#8b5cf6', '#14b8a6']

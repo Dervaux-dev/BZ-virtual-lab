@@ -9,7 +9,10 @@ import type {
   User,
 } from './types'
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || '/api'
+const DEFAULT_API_BASE = import.meta.env.PROD
+  ? 'https://bz-virtual-lab-rwanda.vercel.app/api'
+  : '/api'
+const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || DEFAULT_API_BASE
 const REQUEST_TIMEOUT_MS = 15000
 
 let authToken: string | null = null

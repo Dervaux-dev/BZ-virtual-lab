@@ -43,18 +43,22 @@ export default function RegisterScreen() {
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <View style={styles.titleContainer}>
-              <Text style={styles.badge}>{t('app.name')}</Text>
-              <Text style={styles.subtitle}>{t('app.tagline')}</Text>
-            </View>
-            <LanguageSwitcher dark />
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.brandName}>{t('app.name')}</Text>
+            <Text style={styles.brandSubtitle}>Virtual Lab</Text>
           </View>
+        </View>
 
+        <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t('auth.registerTitle')}</Text>
-            <Text style={styles.cardSubtitle}>{t('auth.registerSubtitle')}</Text>
+            <View style={styles.cardHeader}>
+              <View style={styles.titleContainer}>
+                <Text style={styles.cardTitle}>{t('auth.registerTitle')}</Text>
+                <Text style={styles.cardSubtitle}>{t('auth.registerSubtitle')}</Text>
+              </View>
+              <LanguageSwitcher variant="blue" compact />
+            </View>
             <Text style={styles.pricingHint}>{t('billing.priceDescription')}</Text>
 
             {error ? (
@@ -70,8 +74,6 @@ export default function RegisterScreen() {
                 value={name}
                 onChangeText={setName}
                 editable={!loading}
-                placeholder="Jean Dupont"
-                placeholderTextColor="#64748b"
                 autoCapitalize="words"
                 autoComplete="name"
               />
@@ -97,8 +99,6 @@ export default function RegisterScreen() {
                 value={email}
                 onChangeText={setEmail}
                 editable={!loading}
-                placeholder="student@school.rw"
-                placeholderTextColor="#64748b"
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -112,8 +112,6 @@ export default function RegisterScreen() {
                 value={password}
                 onChangeText={setPassword}
                 editable={!loading}
-                placeholder="••••••••"
-                placeholderTextColor="#64748b"
                 secureTextEntry
                 autoComplete="new-password"
               />
@@ -156,73 +154,93 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#090d16',
+    backgroundColor: '#f4f5ff',
   },
   keyboardView: {
     flex: 1,
   },
   scrollContainer: {
-    padding: 20,
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 40,
     justifyContent: 'center',
-    minHeight: '100%',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 24,
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e1e4fb',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   titleContainer: {
     flex: 1,
-    paddingRight: 10,
+    paddingRight: 12,
   },
-  badge: {
-    color: '#60a5fa',
-    fontSize: 12,
-    fontWeight: '800',
+  brandName: {
+    color: '#172554',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  brandSubtitle: {
+    color: '#6268d9',
+    fontSize: 9,
+    fontWeight: '600',
     letterSpacing: 2,
+    marginTop: 2,
     textTransform: 'uppercase',
   },
-  subtitle: {
-    color: '#94a3b8',
-    fontSize: 14,
-    marginTop: 4,
-    lineHeight: 20,
-  },
   card: {
-    backgroundColor: '#111827',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 448,
+    backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: '#e0e3fb',
+    shadowColor: '#273177',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 25,
+    elevation: 4,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 24,
   },
   cardTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#f8fafc',
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#172554',
   },
   cardSubtitle: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: '#6470a3',
     marginTop: 4,
-    marginBottom: 20,
+    lineHeight: 20,
   },
   pricingHint: {
-    color: '#93c5fd',
+    color: '#6470a3',
     fontSize: 13,
     lineHeight: 19,
-    marginTop: -10,
     marginBottom: 20,
   },
   hint: {
-    color: '#94a3b8',
+    color: '#6470a3',
     fontSize: 12,
     lineHeight: 17,
     marginTop: 6,
   },
   errorBox: {
-    backgroundColor: '#450a0a',
-    borderColor: '#b91c1c',
+    backgroundColor: '#1a0a0a',
+    borderColor: '#7f1d1d',
     borderWidth: 1,
     borderRadius: 8,
     padding: 12,
@@ -238,22 +256,22 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#cbd5e1',
+    color: '#344174',
     marginBottom: 6,
   },
   input: {
-    backgroundColor: '#0b0f19',
-    borderColor: '#334155',
+    backgroundColor: '#ffffff',
+    borderColor: '#cbd2f7',
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: '#f8fafc',
+    color: '#172554',
     minHeight: 48,
   },
   buttonPrimary: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#6268d9',
     borderRadius: 8,
     minHeight: 48,
     justifyContent: 'center',
@@ -281,7 +299,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   buttonSecondaryText: {
-    color: '#60a5fa',
+    color: '#6268d9',
     fontSize: 14,
     fontWeight: '600',
   },

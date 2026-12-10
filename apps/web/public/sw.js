@@ -1,4 +1,4 @@
-const CACHE = 'bz-virtual-lab-v3'
+const CACHE = 'bz-virtual-lab-v4'
 const SCOPE = self.registration.scope
 const INDEX = new URL('index.html', SCOPE).href
 const ASSETS_PREFIX = new URL('assets/', SCOPE).pathname
@@ -104,12 +104,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  if (!url.pathname.startsWith(ASSETS_PREFIX) && !SHELL.includes(url.href)) return
+
   event.respondWith(
     (async () => {
       const cached = await caches.match(request)
       if (cached) return cached
       const response = await fetch(request)
-      if (response.ok && (url.pathname.startsWith(ASSETS_PREFIX) || SHELL.includes(url.href))) {
+      if (response.ok) {
         const cache = await caches.open(CACHE)
         await put(cache, request, response.clone())
       }

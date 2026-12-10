@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import '@babylonjs/core/Culling/ray'
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents'

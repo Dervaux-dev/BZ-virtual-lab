@@ -6,10 +6,15 @@ import { apiRouter } from './routes'
 
 export const app = express()
 
-const allowedOrigins = env.corsOrigin
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean)
+const allowedOrigins = [
+  ...env.corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  'http://localhost:5173',
+  'http://localhost:8081',
+  'https://bz-virtual-lab-rwanda.vercel.app',
+]
 
 app.use(
   cors({

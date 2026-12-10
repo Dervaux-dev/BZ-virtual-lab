@@ -64,6 +64,21 @@ describe('health and catalog', () => {
   })
 })
 
+describe('CORS', () => {
+  it('allows the production app origin to access the API with credentials', async () => {
+    const response = await request(app)
+      .options('/api/health')
+      .set('Origin', 'https://bz-virtual-lab-rwanda.vercel.app')
+      .set('Access-Control-Request-Method', 'GET')
+
+    expect(response.status).toBe(204)
+    expect(response.headers['access-control-allow-origin']).toBe(
+      'https://bz-virtual-lab-rwanda.vercel.app',
+    )
+    expect(response.headers['access-control-allow-credentials']).toBe('true')
+  })
+})
+
 describe('auth', () => {
   it('registers, logs in and returns the current user', async () => {
     const email = uniqueEmail()
