@@ -3,6 +3,12 @@
   "installCommand": "npm --prefix ../.. ci",
   "buildCommand": "npm run build --workspace=bz-virtual-lab-frontend",
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
