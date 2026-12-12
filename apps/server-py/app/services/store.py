@@ -44,7 +44,16 @@ class DataStore:
     def find_active_school_code(self, code: str) -> dict[str, Any] | None:
         raise NotImplementedError
 
-    def create_school_code(self, school_name: str, code: str) -> dict[str, Any]:
+    def create_school_code(
+        self,
+        school_name: str,
+        code: str,
+        expires_at: str | None = None,
+        max_uses: int | None = None,
+    ) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def list_school_codes(self, school_name: str) -> list[dict[str, Any]]:
         raise NotImplementedError
 
     def deactivate_school_code(self, code_id: str) -> dict[str, Any] | None:
@@ -149,6 +158,7 @@ class MemoryStore(DataStore):
             "passwordHash": fields["password_hash"],
             "role": fields.get("role", "student"),
             "subjects": fields.get("subjects", []),
+            "schoolName": fields.get("school_name"),
             "schoolCodeId": fields.get("school_code_id"),
             "createdAt": now_iso(),
         }
@@ -164,20 +174,56 @@ class MemoryStore(DataStore):
     def find_active_school_code(self, code: str) -> dict[str, Any] | None:
         code_id = self.school_codes_by_code.get(code.strip().upper())
         school_code = self.school_codes.get(code_id) if code_id else None
-        return school_code if school_code and school_code["active"] else None
+        if not school_code or not school_code["active"]:
+            return None
+        if school_code["expiresAt"] and datetime.fromisoformat(school_code["expiresAt"]) <= datetime.now(timezone.utc):
+            return None
+        used_count = sum(
+            1 for access in self.access.values() if access.get("schoolCodeId") == school_code["id"]
+        )
+        if school_code["maxUses"] is not None and used_count >= school_code["maxUses"]:
+            return None
+        return {**school_code, "usedCount": used_count}
 
-    def create_school_code(self, school_name: str, code: str) -> dict[str, Any]:
+    def create_school_code(
+        self,
+        school_name: str,
+        code: str,
+        expires_at: str | None = None,
+        max_uses: int | None = None,
+    ) -> dict[str, Any]:
         school_code = {
             "id": str(uuid.uuid4()),
             "code": code.upper(),
             "schoolName": school_name,
             "active": True,
+            "expiresAt": expires_at,
+            "maxUses": max_uses,
+            "usedCount": 0,
             "createdAt": now_iso(),
         }
         self.school_codes[school_code["id"]] = school_code
         self.school_codes_by_code[school_code["code"]] = school_code["id"]
         self._save()
         return school_code
+
+    def list_school_codes(self, school_name: str) -> list[dict[str, Any]]:
+        return sorted(
+            (
+                {
+                    **code,
+                    "usedCount": sum(
+                        1
+                        for access in self.access.values()
+                        if access.get("schoolCodeId") == code["id"]
+                    ),
+                }
+                for code in self.school_codes.values()
+                if code["schoolName"] == school_name
+            ),
+            key=lambda code: code["createdAt"],
+            reverse=True,
+        )
 
     def deactivate_school_code(self, code_id: str) -> dict[str, Any] | None:
         school_code = self.school_codes.get(code_id)
@@ -191,8 +237,16 @@ class MemoryStore(DataStore):
     def get_access_status(self, user_id: str) -> dict[str, Any]:
         access = self.access.get(user_id, {})
         school_code = self.school_codes.get(access.get("schoolCodeId"))
+        valid_school_code = bool(
+            school_code
+            and school_code["active"]
+            and (
+                not school_code["expiresAt"]
+                or datetime.fromisoformat(school_code["expiresAt"]) > datetime.now(timezone.utc)
+            )
+        )
         return {
-            "schoolName": school_code["schoolName"] if school_code and school_code["active"] else None,
+            "schoolName": school_code["schoolName"] if valid_school_code else None,
             "paidUntil": access.get("paidUntil"),
             "trialEndsAt": access.get("trialEndsAt"),
         }
@@ -344,6 +398,7 @@ class PostgresStore(DataStore):
             "passwordHash": row["password_hash"],
             "role": row["role"],
             "subjects": row["subjects"] or [],
+            "schoolName": row.get("school_name"),
             "schoolCodeId": str(row["school_code_id"]) if row["school_code_id"] else None,
             "createdAt": PostgresStore._iso(row["created_at"]) or "",
         }
@@ -355,6 +410,9 @@ class PostgresStore(DataStore):
             "code": row["code"],
             "schoolName": row["school_name"],
             "active": row["active"],
+            "expiresAt": PostgresStore._iso(row["expires_at"]),
+            "maxUses": row["max_uses"],
+            "usedCount": 0,
             "createdAt": PostgresStore._iso(row["created_at"]) or "",
         }
 
@@ -403,8 +461,8 @@ class PostgresStore(DataStore):
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
-                INSERT INTO users (name, email, password_hash, role, subjects, school_code_id)
-                VALUES (%s, %s, %s, %s, %s::jsonb, %s)
+                INSERT INTO users (name, email, password_hash, role, subjects, school_name, school_code_id)
+                VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s)
                 RETURNING *
                 """,
                 (
@@ -413,6 +471,7 @@ class PostgresStore(DataStore):
                     fields["password_hash"],
                     fields.get("role", "student"),
                     json.dumps(fields.get("subjects", [])),
+                    fields.get("school_name"),
                     fields.get("school_code_id"),
                 ),
             )
@@ -421,19 +480,59 @@ class PostgresStore(DataStore):
     def find_active_school_code(self, code: str) -> dict[str, Any] | None:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
-                "SELECT * FROM school_codes WHERE code = %s AND active = TRUE",
+                """
+                SELECT sc.*, COUNT(u.id)::int AS used_count
+                FROM school_codes sc
+                LEFT JOIN users u ON u.school_code_id = sc.id
+                WHERE sc.code = %s AND sc.active = TRUE
+                GROUP BY sc.id
+                """,
                 (code.strip().upper(),),
             )
             row = cursor.fetchone()
-            return self._school_code(row) if row else None
+            if not row:
+                return None
+            if row["expires_at"] and row["expires_at"] <= datetime.now(timezone.utc):
+                return None
+            if row["max_uses"] is not None and row["used_count"] >= row["max_uses"]:
+                return None
+            return {**self._school_code(row), "usedCount": row["used_count"]}
 
-    def create_school_code(self, school_name: str, code: str) -> dict[str, Any]:
+    def create_school_code(
+        self,
+        school_name: str,
+        code: str,
+        expires_at: str | None = None,
+        max_uses: int | None = None,
+    ) -> dict[str, Any]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO school_codes (school_name, code) VALUES (%s, %s) RETURNING *",
-                (school_name, code.upper()),
+                """
+                INSERT INTO school_codes (school_name, code, expires_at, max_uses)
+                VALUES (%s, %s, %s, %s)
+                RETURNING *
+                """,
+                (school_name, code.upper(), expires_at, max_uses),
             )
             return self._school_code(cursor.fetchone())
+
+    def list_school_codes(self, school_name: str) -> list[dict[str, Any]]:
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT sc.*, COUNT(u.id)::int AS used_count
+                FROM school_codes sc
+                LEFT JOIN users u ON u.school_code_id = sc.id
+                WHERE sc.school_name = %s
+                GROUP BY sc.id
+                ORDER BY sc.created_at DESC
+                """,
+                (school_name,),
+            )
+            return [
+                {**self._school_code(row), "usedCount": row["used_count"]}
+                for row in cursor.fetchall()
+            ]
 
     def deactivate_school_code(self, code_id: str) -> dict[str, Any] | None:
         with self._connect() as connection, connection.cursor() as cursor:
@@ -450,7 +549,9 @@ class PostgresStore(DataStore):
                 """
                 SELECT u.paid_until, u.trial_ends_at, sc.school_name
                 FROM users u
-                LEFT JOIN school_codes sc ON sc.id = u.school_code_id AND sc.active = TRUE
+                LEFT JOIN school_codes sc ON sc.id = u.school_code_id
+                    AND sc.active = TRUE
+                    AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
                 WHERE u.id = %s
                 """,
                 (user_id,),

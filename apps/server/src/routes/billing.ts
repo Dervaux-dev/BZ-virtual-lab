@@ -1,15 +1,15 @@
 import { Router } from 'express'
 import { createSchoolCodeSchema, paymentCreateSchema, schoolCodeSchema } from '../lib/schemas'
-import { requireAuth } from '../middleware/auth'
+import { requireAuth, requireSchoolAdmin } from '../middleware/auth'
 import { validateBody } from '../lib/validate'
 import {
   createMonthlyPayment,
   createSchoolAccessCode,
   deactivateSchoolAccessCode,
+  getSchoolAccessCodes,
   applySchoolAccessCode,
   getBillingStatus,
   refreshMonthlyPayment,
-  verifySchoolAdminKey,
 } from '../services/billingService'
 
 export const billingRouter = Router()
@@ -34,16 +34,24 @@ billingRouter.get('/payments/:id', requireAuth, async (req, res) => {
 
 billingRouter.post(
   '/admin/school-codes',
+  requireAuth,
+  requireSchoolAdmin,
   validateBody(createSchoolCodeSchema),
   async (req, res) => {
-    verifySchoolAdminKey(req.get('X-School-Admin-Key'))
-    const code = await createSchoolAccessCode(req.body.schoolName)
+    const code = await createSchoolAccessCode(
+      req.user!.schoolName!,
+      req.body.expiresAt,
+      req.body.maxUses,
+    )
     res.status(201).json({ data: code })
   },
 )
 
-billingRouter.post('/admin/school-codes/:id/deactivate', async (req, res) => {
-  verifySchoolAdminKey(req.get('X-School-Admin-Key'))
-  const code = await deactivateSchoolAccessCode(String(req.params.id))
+billingRouter.get('/admin/school-codes', requireAuth, requireSchoolAdmin, async (req, res) => {
+  res.json({ data: await getSchoolAccessCodes(req.user!.schoolName!) })
+})
+
+billingRouter.post('/admin/school-codes/:id/deactivate', requireAuth, requireSchoolAdmin, async (req, res) => {
+  const code = await deactivateSchoolAccessCode(String(req.params.id), req.user!.schoolName!)
   res.json({ data: code })
 })

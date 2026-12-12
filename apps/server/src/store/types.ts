@@ -15,6 +15,9 @@ export interface SchoolAccessCode {
   code: string
   schoolName: string
   active: boolean
+  expiresAt: string | null
+  maxUses: number | null
+  usedCount: number
   createdAt: string
 }
 
@@ -39,6 +42,7 @@ export interface CreateUserInput {
   passwordHash: string
   role: UserRole
   subjects: Subject[]
+  schoolName?: string
   schoolCodeId?: string | null
 }
 
@@ -64,7 +68,12 @@ export interface DataStore {
   }
   schoolCodes: {
     findActiveByCode(code: string): Promise<SchoolAccessCode | null>
-    create(schoolName: string, code: string): Promise<SchoolAccessCode>
+    create(
+      schoolName: string,
+      code: string,
+      options?: { expiresAt?: string | null; maxUses?: number | null },
+    ): Promise<SchoolAccessCode>
+    listBySchool(schoolName: string): Promise<SchoolAccessCode[]>
     deactivate(id: string): Promise<SchoolAccessCode | null>
   }
   access: {

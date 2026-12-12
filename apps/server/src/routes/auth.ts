@@ -1,8 +1,9 @@
 import { Router } from 'express'
 import { validateBody } from '../lib/validate'
-import { loginSchema, registerSchema } from '../lib/schemas'
+import { loginSchema, provisionSchoolAdminSchema, registerSchema } from '../lib/schemas'
 import { requireAuth } from '../middleware/auth'
-import { loginUser, registerUser } from '../services/authService'
+import { loginUser, provisionSchoolAdmin, registerUser } from '../services/authService'
+import { verifySchoolAdminKey } from '../services/billingService'
 
 export const authRouter = Router()
 
@@ -18,4 +19,10 @@ authRouter.post('/login', validateBody(loginSchema), async (req, res) => {
 
 authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ data: { user: req.user } })
+})
+
+authRouter.post('/admin/school', validateBody(provisionSchoolAdminSchema), async (req, res) => {
+  verifySchoolAdminKey(req.get('X-School-Admin-Key'))
+  const result = await provisionSchoolAdmin(req.body)
+  res.status(201).json({ data: result })
 })

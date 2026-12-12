@@ -105,6 +105,17 @@ export interface PaymentSummary {
   createdAt: string
 }
 
+export interface SchoolAccessCode {
+  id: string
+  code: string
+  schoolName: string
+  active: boolean
+  expiresAt: string | null
+  maxUses: number | null
+  usedCount: number
+  createdAt: string
+}
+
 export const api = {
   register(input: {
     name: string
@@ -138,6 +149,27 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ code }),
     })
+  },
+
+  listSchoolCodes(): Promise<SchoolAccessCode[]> {
+    return request<SchoolAccessCode[]>('/billing/admin/school-codes')
+  },
+
+  createSchoolCode(input: {
+    expiresAt: string | null
+    maxUses: number | null
+  }): Promise<SchoolAccessCode> {
+    return request<SchoolAccessCode>('/billing/admin/school-codes', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  deactivateSchoolCode(id: string): Promise<SchoolAccessCode> {
+    return request<SchoolAccessCode>(
+      `/billing/admin/school-codes/${encodeURIComponent(id)}/deactivate`,
+      { method: 'POST' },
+    )
   },
 
   createMonthlyPayment(input: {

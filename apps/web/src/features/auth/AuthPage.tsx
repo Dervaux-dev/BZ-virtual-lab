@@ -39,7 +39,8 @@ export function AuthPage() {
         navigate('/subscribe')
       } else {
         await login(email, password)
-        navigate('/subjects')
+        const user = useSession.getState().user
+        navigate(user?.role === 'admin' ? '/school-admin' : '/subjects')
       }
     } catch {
       // The store exposes the error message.
@@ -58,7 +59,9 @@ export function AuthPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div>
             <p className="text-lg font-bold tracking-tight text-[#172554]">{t('app.name')}</p>
-            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-[#6268d9]">Virtual Lab</p>
+            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.24em] text-[#6268d9]">
+              {t('app.virtualLab')}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <a
@@ -70,7 +73,7 @@ export function AuthPage() {
               {t('subjects.downloadApp')}
             </a>
             <span className="hidden rounded-full bg-[#eceeff] px-4 py-2 text-xs font-semibold text-[#6268d9] sm:inline">
-              Rwanda Science Education
+              {t('app.educationTagline')}
             </span>
           </div>
         </div>
@@ -80,17 +83,21 @@ export function AuthPage() {
         <section className="hidden text-center lg:block">
           <div className="mx-auto max-w-[560px]">
             <p className="mx-auto w-fit rounded-full bg-[#6268d9] px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white">
-              Explore science
+              {t('app.exploreScience')}
             </p>
             <div className="mt-7 min-h-52 rounded-xl bg-[#6268d9] px-8 py-10 shadow-[0_20px_45px_rgba(98,104,217,0.18)]">
               <h1 className="text-4xl font-bold leading-tight text-white">{t('app.tagline')}</h1>
               <p className="mt-5 text-sm leading-6 text-[#eef0ff]">
-                Interactive chemistry, biology, and physics experiments for practical learning.
+                {t('app.interactiveDescription')}
               </p>
             </div>
             <div className="mx-auto mt-5 grid max-w-[520px] grid-cols-2 gap-4">
-              <p className="rounded-lg bg-[#767cf0] px-4 py-5 text-sm font-semibold text-white">Build experiments</p>
-              <p className="rounded-lg bg-[#767cf0] px-4 py-5 text-sm font-semibold text-white">Review results</p>
+              <p className="rounded-lg bg-[#767cf0] px-4 py-5 text-sm font-semibold text-white">
+                {t('app.buildExperiments')}
+              </p>
+              <p className="rounded-lg bg-[#767cf0] px-4 py-5 text-sm font-semibold text-white">
+                {t('app.reviewResults')}
+              </p>
             </div>
           </div>
         </section>

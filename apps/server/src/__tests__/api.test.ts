@@ -168,25 +168,89 @@ describe('auth', () => {
     expect(invalid.body.error.code).toBe('INVALID_SCHOOL_CODE')
   })
 
-  it('requires school administrator authentication to create codes', async () => {
+  it('provisions a school administrator and restricts code management to their school', async () => {
     const previousKey = env.schoolAdminApiKey
+    const schoolName = `Admin School ${Date.now()}`
     env.schoolAdminApiKey = 'test-admin-key'
     try {
-      const unauthorized = await request(app)
-        .post('/api/billing/admin/school-codes')
-        .send({ schoolName: 'Kigali School' })
+      const unauthorized = await request(app).post('/api/auth/admin/school').send({
+        name: 'School Admin',
+        email: uniqueEmail(),
+        password: 'secret123',
+        schoolName,
+      })
       expect(unauthorized.status).toBe(401)
 
+      const provisioned = await request(app)
+        .post('/api/auth/admin/school')
+        .set('X-School-Admin-Key', 'test-admin-key')
+        .send({
+          name: 'School Admin',
+          email: uniqueEmail(),
+          password: 'secret123',
+          schoolName,
+        })
+      expect(provisioned.status).toBe(201)
+      expect(provisioned.body.data.user).toMatchObject({
+        role: 'admin',
+        schoolName,
+      })
+
+      const token = provisioned.body.data.token as string
       const created = await request(app)
         .post('/api/billing/admin/school-codes')
-        .set('X-School-Admin-Key', 'test-admin-key')
-        .send({ schoolName: 'Kigali School' })
+        .set('Authorization', `Bearer ${token}`)
+        .send({ maxUses: 2, expiresAt: '2099-01-01T00:00:00.000Z' })
       expect(created.status).toBe(201)
       expect(created.body.data.code).toMatch(/^BZ-[A-F0-9]{24}$/)
-      expect(created.body.data.schoolName).toBe('Kigali School')
+      expect(created.body.data.schoolName).toBe(schoolName)
+      expect(created.body.data).toMatchObject({ maxUses: 2, usedCount: 0 })
+
+      const listed = await request(app)
+        .get('/api/billing/admin/school-codes')
+        .set('Authorization', `Bearer ${token}`)
+      expect(listed.status).toBe(200)
+      expect(listed.body.data).toHaveLength(1)
+      expect(listed.body.data[0].schoolName).toBe(schoolName)
+
+      const otherSchoolCode = await getStore().schoolCodes.create(
+        'Other School',
+        `BZ-OTHER-${Date.now()}`,
+      )
+      const forbidden = await request(app)
+        .post(`/api/billing/admin/school-codes/${otherSchoolCode.id}/deactivate`)
+        .set('Authorization', `Bearer ${token}`)
+      expect(forbidden.status).toBe(403)
     } finally {
       env.schoolAdminApiKey = previousKey
     }
+  })
+
+  it('enforces school code expiry and seat limits', async () => {
+    const expired = await getStore().schoolCodes.create('Expiry School', `BZ-EXP-${Date.now()}`, {
+      expiresAt: '2000-01-01T00:00:00.000Z',
+    })
+    expect(await getStore().schoolCodes.findActiveByCode(expired.code)).toBeNull()
+
+    const limited = await getStore().schoolCodes.create('Limited School', `BZ-LIMIT-${Date.now()}`, {
+      maxUses: 1,
+    })
+    const first = await request(app).post('/api/auth/register').send({
+      name: 'First Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+      schoolCode: limited.code,
+    })
+    expect(first.status).toBe(201)
+
+    const second = await request(app).post('/api/auth/register').send({
+      name: 'Second Student',
+      email: uniqueEmail(),
+      password: 'secret123',
+      schoolCode: limited.code,
+    })
+    expect(second.status).toBe(400)
+    expect(second.body.error.code).toBe('INVALID_SCHOOL_CODE')
   })
 
   it('activates a month only once when a payment is confirmed', async () => {
