@@ -8,6 +8,7 @@ export interface User {
   email: string
   role: UserRole
   subjects: Subject[]
+  schoolName?: string
   createdAt: string
 }
 

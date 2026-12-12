@@ -23,6 +23,7 @@ interface ProfileRow {
   role: UserRole
   subjects: Subject[]
   created_at: string
+  school_name: string | null
   school_code_id: string | null
   paid_until: string | null
   trial_ends_at: string | null
@@ -33,6 +34,8 @@ interface SchoolCodeRow {
   code: string
   school_name: string
   active: boolean
+  expires_at: string | null
+  max_uses: number | null
   created_at: string
 }
 
@@ -64,6 +67,7 @@ function toStoredUser(row: ProfileRow): StoredUser {
     passwordHash: row.password_hash,
     role: row.role,
     subjects: row.subjects ?? [],
+    schoolName: row.school_name ?? undefined,
     createdAt: row.created_at,
   }
 }
@@ -87,6 +91,9 @@ function toSchoolAccessCode(row: SchoolCodeRow): SchoolAccessCode {
     code: row.code,
     schoolName: row.school_name,
     active: row.active,
+    expiresAt: row.expires_at,
+    maxUses: row.max_uses,
+    usedCount: 0,
     createdAt: row.created_at,
   }
 }
@@ -135,6 +142,7 @@ export function createSupabaseStore(): DataStore {
             password_hash: input.passwordHash,
             role: input.role,
             subjects: input.subjects,
+            school_name: input.schoolName ?? null,
             school_code_id: input.schoolCodeId ?? null,
           })
           .select('*')
@@ -153,17 +161,51 @@ export function createSupabaseStore(): DataStore {
           .eq('active', true)
           .maybeSingle<SchoolCodeRow>()
         const row = assertOk(result)
-        return row ? toSchoolAccessCode(row) : null
+        if (!row) return null
+        if (row.expires_at && new Date(row.expires_at) <= new Date()) return null
+        const countResult = await db
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('school_code_id', row.id)
+        if (countResult.error) throw new Error(`Supabase error: ${countResult.error.message}`)
+        const count = countResult.count ?? 0
+        if (row.max_uses !== null && count >= row.max_uses) return null
+        return { ...toSchoolAccessCode(row), usedCount: count }
       },
-      async create(schoolName, code) {
+      async create(schoolName, code, options = {}) {
         const result = await db
           .from('school_access_codes')
-          .insert({ school_name: schoolName, code })
+          .insert({
+            school_name: schoolName,
+            code,
+            expires_at: options.expiresAt ?? null,
+            max_uses: options.maxUses ?? null,
+          })
           .select('*')
           .single<SchoolCodeRow>()
         const row = assertOk(result)
         if (!row) throw new Error('Supabase error: school code insert returned no row')
         return toSchoolAccessCode(row)
+      },
+      async listBySchool(schoolName) {
+        const result = await db
+          .from('school_access_codes')
+          .select('*')
+          .eq('school_name', schoolName)
+          .order('created_at', { ascending: false })
+        const rows = assertOk(result)
+        if (!rows) return []
+        return Promise.all(
+          rows.map(async (row) => {
+            const countResult = await db
+              .from('profiles')
+              .select('id', { count: 'exact', head: true })
+              .eq('school_code_id', row.id)
+            if (countResult.error) throw new Error(`Supabase error: ${countResult.error.message}`)
+            const count = countResult.count ?? 0
+            return { ...toSchoolAccessCode(row), usedCount: count }
+          }),
+        )
       },
       async deactivate(id) {
         const result = await db
@@ -194,11 +236,18 @@ export function createSupabaseStore(): DataStore {
         if (profile.school_code_id) {
           const codeResult = await db
             .from('school_access_codes')
-            .select('school_name, active')
+            .select('school_name, active, expires_at')
             .eq('id', profile.school_code_id)
-            .maybeSingle<{ school_name: string; active: boolean }>()
+            .maybeSingle<{
+              school_name: string
+              active: boolean
+              expires_at: string | null
+            }>()
           const code = assertOk(codeResult)
-          if (code?.active) schoolName = code.school_name
+          if (code?.active) {
+            const unexpired = !code.expires_at || new Date(code.expires_at) > new Date()
+            if (unexpired) schoolName = code.school_name
+          }
         }
 
         return {

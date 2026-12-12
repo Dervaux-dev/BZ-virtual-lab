@@ -1,7 +1,8 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Response
 
+from ..errors import ApiError
 from ..models.schemas import (
     AirtelPaymentRequest,
     MoMoPaymentRequest,
@@ -13,6 +14,12 @@ from ..services import billing_service
 from .auth import get_current_user
 
 router = APIRouter(prefix="/billing", tags=["billing"])
+
+
+def require_school_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if current_user.get("role") != "admin" or not current_user.get("schoolName"):
+        raise ApiError(403, "School administrator access required", "FORBIDDEN")
+    return current_user
 
 
 @router.get("/status")
@@ -53,19 +60,28 @@ def check_payment(
 @router.post("/admin/school-codes", status_code=201)
 def create_school_code(
     payload: SchoolCodeCreateRequest,
-    x_school_admin_key: str | None = Header(default=None),
+    current_user: dict[str, Any] = Depends(require_school_admin),
 ):
-    billing_service.verify_school_admin_key(x_school_admin_key)
-    return {"data": billing_service.create_school_code(payload.schoolName)}
+    return {
+        "data": billing_service.create_school_code(
+            current_user["schoolName"],
+            payload.expiresAt,
+            payload.maxUses,
+        )
+    }
+
+
+@router.get("/admin/school-codes")
+def list_school_codes(current_user: dict[str, Any] = Depends(require_school_admin)):
+    return {"data": billing_service.list_school_codes(current_user["schoolName"])}
 
 
 @router.post("/admin/school-codes/{code_id}/deactivate")
 def deactivate_school_code(
     code_id: str,
-    x_school_admin_key: str | None = Header(default=None),
+    current_user: dict[str, Any] = Depends(require_school_admin),
 ):
-    billing_service.verify_school_admin_key(x_school_admin_key)
-    return {"data": billing_service.deactivate_school_code(code_id)}
+    return {"data": billing_service.deactivate_school_code(code_id, current_user["schoolName"])}
 
 
 @router.post("/momo/pay")

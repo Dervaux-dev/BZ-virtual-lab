@@ -47,6 +47,7 @@ export function createMemoryStore(): DataStore {
           passwordHash: input.passwordHash,
           role: input.role,
           subjects: input.subjects,
+          schoolName: input.schoolName,
           createdAt: nowIso(),
         }
         users.set(user.id, user)
@@ -63,19 +64,37 @@ export function createMemoryStore(): DataStore {
       async findActiveByCode(code) {
         const id = schoolCodesByCode.get(code.toUpperCase())
         const schoolCode = id ? schoolCodes.get(id) : null
-        return schoolCode?.active ? schoolCode : null
+        if (!schoolCode?.active) return null
+        if (schoolCode.expiresAt && new Date(schoolCode.expiresAt) <= new Date()) return null
+        const usedCount = [...accessByUser.values()].filter(
+          (access) => access.schoolCodeId === schoolCode.id,
+        ).length
+        if (schoolCode.maxUses !== null && usedCount >= schoolCode.maxUses) return null
+        return { ...schoolCode, usedCount }
       },
-      async create(schoolName, code) {
+      async create(schoolName, code, options = {}) {
         const schoolCode: SchoolAccessCode = {
           id: randomUUID(),
           code,
           schoolName,
           active: true,
+          expiresAt: options.expiresAt ?? null,
+          maxUses: options.maxUses ?? null,
+          usedCount: 0,
           createdAt: nowIso(),
         }
         schoolCodes.set(schoolCode.id, schoolCode)
         schoolCodesByCode.set(code.toUpperCase(), schoolCode.id)
         return schoolCode
+      },
+      async listBySchool(schoolName) {
+        return [...schoolCodes.values()]
+          .filter((code) => code.schoolName === schoolName)
+          .map((code) => ({
+            ...code,
+            usedCount: [...accessByUser.values()].filter((access) => access.schoolCodeId === code.id).length,
+          }))
+          .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
       },
       async deactivate(id) {
         const schoolCode = schoolCodes.get(id)
@@ -89,8 +108,11 @@ export function createMemoryStore(): DataStore {
       async getStatus(userId): Promise<AccessStatus> {
         const access = accessByUser.get(userId)
         const schoolCode = access?.schoolCodeId ? schoolCodes.get(access.schoolCodeId) : null
+        const validSchoolCode =
+          schoolCode?.active &&
+          (!schoolCode.expiresAt || new Date(schoolCode.expiresAt) > new Date())
         return {
-          schoolName: schoolCode?.active ? schoolCode.schoolName : null,
+          schoolName: validSchoolCode && schoolCode ? schoolCode.schoolName : null,
           paidUntil: access?.paidUntil ?? null,
           trialEndsAt: access?.trialEndsAt ?? null,
         }

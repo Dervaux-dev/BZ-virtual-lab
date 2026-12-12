@@ -13,8 +13,14 @@ create table if not exists school_access_codes (
   code text not null unique,
   school_name text not null,
   active boolean not null default true,
+  expires_at timestamptz,
+  max_uses integer check (max_uses is null or max_uses > 0),
   created_at timestamptz not null default now()
 );
+
+alter table school_access_codes
+  add column if not exists expires_at timestamptz,
+  add column if not exists max_uses integer check (max_uses is null or max_uses > 0);
 
 create table if not exists profiles (
   id uuid primary key default gen_random_uuid(),
@@ -23,6 +29,7 @@ create table if not exists profiles (
   password_hash text not null,
   role text not null default 'student' check (role in ('student', 'teacher', 'admin')),
   subjects text[] not null default '{}',
+  school_name text,
   school_code_id uuid references school_access_codes (id),
   paid_until timestamptz,
   trial_ends_at timestamptz,
@@ -31,6 +38,7 @@ create table if not exists profiles (
 
 alter table profiles
   add column if not exists school_code_id uuid references school_access_codes (id),
+  add column if not exists school_name text,
   add column if not exists paid_until timestamptz,
   add column if not exists trial_ends_at timestamptz;
 

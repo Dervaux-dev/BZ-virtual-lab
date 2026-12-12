@@ -70,14 +70,29 @@ def get_billing_status(user_id: str) -> dict[str, Any]:
     }
 
 
-def create_school_code(school_name: str) -> dict[str, Any]:
-    return get_store().create_school_code(school_name.strip(), f"BZ-{secrets.token_hex(12).upper()}")
+def create_school_code(
+    school_name: str,
+    expires_at: str | None = None,
+    max_uses: int | None = None,
+) -> dict[str, Any]:
+    return get_store().create_school_code(
+        school_name.strip(),
+        f"BZ-{secrets.token_hex(12).upper()}",
+        expires_at,
+        max_uses,
+    )
 
 
-def deactivate_school_code(code_id: str) -> dict[str, Any]:
+def list_school_codes(school_name: str) -> list[dict[str, Any]]:
+    return get_store().list_school_codes(school_name)
+
+
+def deactivate_school_code(code_id: str, school_name: str) -> dict[str, Any]:
     code = get_store().deactivate_school_code(code_id)
     if not code:
         raise ApiError(404, "School access code not found", "NOT_FOUND")
+    if code["schoolName"] != school_name:
+        raise ApiError(403, "You cannot manage another school’s access code", "FORBIDDEN")
     return code
 
 

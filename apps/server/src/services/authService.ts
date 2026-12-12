@@ -13,6 +13,7 @@ export function toPublicUser(user: StoredUser): User {
     email: user.email,
     role: user.role,
     subjects: user.subjects,
+    schoolName: user.schoolName,
     createdAt: user.createdAt,
   }
 }
@@ -52,6 +53,7 @@ export async function registerUser(input: RegisterInput): Promise<{ user: User; 
     passwordHash,
     role: 'student',
     subjects: [],
+    schoolName: undefined,
     schoolCodeId: schoolCode?.id ?? null,
   })
 
@@ -60,6 +62,26 @@ export async function registerUser(input: RegisterInput): Promise<{ user: User; 
     await store.access.startTrial(user.id, trialEndsAt)
   }
 
+  return { user: toPublicUser(user), token: signToken(user) }
+}
+
+export async function provisionSchoolAdmin(
+  input: { name: string; email: string; password: string; schoolName: string },
+): Promise<{ user: User; token: string }> {
+  const store = getStore()
+  const email = input.email.toLowerCase()
+  if (await store.users.findByEmail(email)) {
+    throw new HttpError(409, 'An account with this email already exists', 'EMAIL_TAKEN')
+  }
+  const passwordHash = await bcrypt.hash(input.password, 10)
+  const user = await store.users.create({
+    name: input.name.trim(),
+    email,
+    passwordHash,
+    role: 'admin',
+    subjects: [],
+    schoolName: input.schoolName.trim(),
+  })
   return { user: toPublicUser(user), token: signToken(user) }
 }
 

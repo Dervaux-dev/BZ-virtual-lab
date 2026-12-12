@@ -3,8 +3,14 @@ CREATE TABLE IF NOT EXISTS school_codes (
     code TEXT NOT NULL UNIQUE,
     school_name TEXT NOT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
+    expires_at TIMESTAMPTZ,
+    max_uses INTEGER CHECK (max_uses IS NULL OR max_uses > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE school_codes ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+ALTER TABLE school_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER
+    CHECK (max_uses IS NULL OR max_uses > 0);
 
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY,
@@ -13,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'student',
     subjects JSONB NOT NULL DEFAULT '[]'::jsonb,
+    school_name TEXT,
     school_code_id UUID REFERENCES school_codes(id),
     paid_until TIMESTAMPTZ,
     trial_ends_at TIMESTAMPTZ,
@@ -20,6 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS school_name TEXT;
 
 CREATE TABLE IF NOT EXISTS payments (
     id UUID PRIMARY KEY,

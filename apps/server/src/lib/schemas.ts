@@ -31,6 +31,15 @@ export const paymentCreateSchema = z.object({
 })
 
 export const createSchoolCodeSchema = z.object({
+  schoolName: z.string().trim().min(2).max(120).optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+  maxUses: z.number().int().min(1).max(100000).nullable().optional(),
+})
+
+export const provisionSchoolAdminSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().email().max(160),
+  password: z.string().min(8).max(128),
   schoolName: z.string().trim().min(2).max(120),
 })
 

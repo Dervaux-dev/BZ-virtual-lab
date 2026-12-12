@@ -9,12 +9,21 @@ import { BillingPage } from '../features/billing/BillingPage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { LabPage } from '../features/lab/LabPage'
 import { SubjectPage } from '../features/subject/SubjectPage'
+import { SchoolAdminPage } from '../features/school-admin/SchoolAdminPage'
 import { useSession } from '../store/session'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const token = useSession((state) => state.token)
   const isGuest = useSession((state) => state.isGuest)
   if (!token && !isGuest) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+function RequireSchoolAdmin({ children }: { children: ReactNode }) {
+  const user = useSession((state) => state.user)
+  const token = useSession((state) => state.token)
+  if (!token) return <Navigate to="/login" replace />
+  if (user?.role !== 'admin' || !user.schoolName) return <Navigate to="/subjects" replace />
   return <>{children}</>
 }
 
@@ -114,6 +123,14 @@ export function App() {
           path="/subscribe"
           element={
             isGuest ? <Navigate to="/subjects" replace /> : token ? <BillingPage /> : <Navigate to="/login" replace />
+          }
+        />
+        <Route
+          path="/school-admin"
+          element={
+            <RequireSchoolAdmin>
+              <SchoolAdminPage />
+            </RequireSchoolAdmin>
           }
         />
         <Route

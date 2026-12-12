@@ -9,6 +9,7 @@ class UserResponse(BaseModel):
     email: str
     role: str
     subjects: list[str]
+    schoolName: str | None = None
     createdAt: str
 
 
@@ -93,4 +94,12 @@ class SchoolCodeRequest(BaseModel):
 
 
 class SchoolCodeCreateRequest(BaseModel):
+    expiresAt: str | None = None
+    maxUses: int | None = Field(default=None, ge=1, le=100000)
+
+
+class SchoolAdminCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(max_length=160)
+    password: str = Field(min_length=8, max_length=128)
     schoolName: str = Field(min_length=2, max_length=120)

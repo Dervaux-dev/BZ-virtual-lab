@@ -63,14 +63,28 @@ export async function getBillingStatus(userId: string) {
   }
 }
 
-export async function createSchoolAccessCode(schoolName: string): Promise<SchoolAccessCode> {
+export async function createSchoolAccessCode(
+  schoolName: string,
+  expiresAt?: string | null,
+  maxUses?: number | null,
+): Promise<SchoolAccessCode> {
   const code = `BZ-${randomBytes(12).toString('hex').toUpperCase()}`
-  return getStore().schoolCodes.create(schoolName.trim(), code)
+  return getStore().schoolCodes.create(schoolName.trim(), code, { expiresAt, maxUses })
 }
 
-export async function deactivateSchoolAccessCode(id: string): Promise<SchoolAccessCode> {
+export async function getSchoolAccessCodes(schoolName: string): Promise<SchoolAccessCode[]> {
+  return getStore().schoolCodes.listBySchool(schoolName)
+}
+
+export async function deactivateSchoolAccessCode(
+  id: string,
+  schoolName: string,
+): Promise<SchoolAccessCode> {
   const code = await getStore().schoolCodes.deactivate(id)
   if (!code) throw new HttpError(404, 'School access code not found', 'NOT_FOUND')
+  if (code.schoolName !== schoolName) {
+    throw new HttpError(403, 'You cannot manage another school’s access code', 'FORBIDDEN')
+  }
   return code
 }
 
