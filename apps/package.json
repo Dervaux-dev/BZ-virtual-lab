@@ -1,0 +1,11 @@
+{
+  "name": "bz-virtual-lab-eas-workspace",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix packages/core run build"
+  },
+  "workspaces": [
+    "mobile",
+    "packages/*"
+  ]
+}
