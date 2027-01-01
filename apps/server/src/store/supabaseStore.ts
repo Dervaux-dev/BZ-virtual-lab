@@ -3,13 +3,23 @@ import type { Connection, Experiment, Item, Subject, StoredUser, UserRole } from
 import { PendingPaymentExistsError } from './types'
 import type {
   AccessStatus,
+  AssignmentSubmission,
+  ClassAssignment,
+  ClassDetail,
+  CreateAssignmentInput,
+  CreateClassInput,
   CreateExperimentInput,
   CreateUserInput,
   DataStore,
+  Feedback,
+  FeedbackStatus,
+  LabRun,
   PaymentAttempt,
   PaymentProvider,
   PaymentStatus,
   SchoolAccessCode,
+  StudentAssignment,
+  TeachingClass,
   UpdateExperimentInput,
 } from './types'
 
@@ -57,6 +67,53 @@ interface ExperimentRow {
   connections: Connection[]
   created_at: string
   updated_at: string
+}
+
+interface FeedbackRow {
+  id: string
+  user_id: string
+  message: string
+  rating: number
+  status: FeedbackStatus
+  created_at: string
+  corrected_at: string | null
+}
+
+interface TeachingClassRow {
+  id: string
+  school_name: string
+  name: string
+  subject: Subject
+  teacher_id: string
+  teacher_name: string
+  join_code: string
+  created_at: string
+}
+
+interface AssignmentRow {
+  id: string
+  class_id: string
+  teacher_id: string
+  title: string
+  instructions: string
+  subject: Subject
+  due_at: string | null
+  created_at: string
+}
+
+interface SubmissionRow {
+  assignment_id: string
+  student_id: string
+  submitted_at: string
+  note: string
+}
+
+interface LabRunRow {
+  id: string
+  user_id: string
+  subject: Subject
+  experiment_name: string
+  created_at: string
 }
 
 function toStoredUser(row: ProfileRow): StoredUser {
@@ -109,6 +166,63 @@ function toPaymentAttempt(row: PaymentRow): PaymentAttempt {
   }
 }
 
+function toFeedback(row: FeedbackRow): Feedback {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    message: row.message,
+    rating: row.rating,
+    status: row.status,
+    createdAt: row.created_at,
+    correctedAt: row.corrected_at,
+  }
+}
+
+function toTeachingClass(row: TeachingClassRow): TeachingClass {
+  return {
+    id: row.id,
+    schoolName: row.school_name,
+    name: row.name,
+    subject: row.subject,
+    teacherId: row.teacher_id,
+    teacherName: row.teacher_name,
+    joinCode: row.join_code,
+    createdAt: row.created_at,
+  }
+}
+
+function toAssignment(row: AssignmentRow): ClassAssignment {
+  return {
+    id: row.id,
+    classId: row.class_id,
+    teacherId: row.teacher_id,
+    title: row.title,
+    instructions: row.instructions,
+    subject: row.subject,
+    dueAt: row.due_at,
+    createdAt: row.created_at,
+  }
+}
+
+function toSubmission(row: SubmissionRow): AssignmentSubmission {
+  return {
+    assignmentId: row.assignment_id,
+    studentId: row.student_id,
+    submittedAt: row.submitted_at,
+    note: row.note,
+  }
+}
+
+function toLabRun(row: LabRunRow): LabRun {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    subject: row.subject,
+    experimentName: row.experiment_name,
+    createdAt: row.created_at,
+  }
+}
+
 function assertOk<T>(result: { data: T | null; error: { message: string } | null }): T | null {
   if (result.error) throw new Error(`Supabase error: ${result.error.message}`)
   return result.data
@@ -132,6 +246,21 @@ export function createSupabaseStore(): DataStore {
         const result = await db.from('profiles').select('*').eq('id', id).maybeSingle<ProfileRow>()
         const row = assertOk(result)
         return row ? toStoredUser(row) : null
+      },
+      async listBySchool(schoolName, role) {
+        let query = db.from('profiles').select('*').eq('school_name', schoolName)
+        if (role) query = query.eq('role', role)
+        const result = await query.order('name', { ascending: true })
+        return (assertOk(result) ?? []).map(toStoredUser)
+      },
+      async setSchoolName(userId, schoolName) {
+        const result = await db
+          .from('profiles')
+          .update({ school_name: schoolName })
+          .eq('id', userId)
+          .select('id')
+          .maybeSingle<{ id: string }>()
+        assertOk(result)
       },
       async create(input: CreateUserInput) {
         const result = await db
@@ -398,6 +527,326 @@ export function createSupabaseStore(): DataStore {
         const result = await db.from('experiments').delete().eq('id', id).eq('owner_id', ownerId)
         if (result.error) throw new Error(`Supabase error: ${result.error.message}`)
         return true
+      },
+    },
+    feedback: {
+      async create(userId, input) {
+        const result = await db
+          .from('student_feedback')
+          .insert({
+            id: randomUUID(),
+            user_id: userId,
+            message: input.message,
+            rating: input.rating,
+            status: 'open',
+          })
+          .select('*')
+          .single<FeedbackRow>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: feedback insert returned no row')
+        return toFeedback(row)
+      },
+      async list() {
+        const result = await db
+          .from('student_feedback')
+          .select('*')
+          .order('created_at', { ascending: false })
+        return (assertOk(result) ?? []).map(toFeedback)
+      },
+      async updateStatus(id, status) {
+        const payload: Record<string, unknown> = { status }
+        if (status === 'corrected') payload.corrected_at = new Date().toISOString()
+
+        const result = await db
+          .from('student_feedback')
+          .update(payload)
+          .eq('id', id)
+          .select('*')
+          .maybeSingle<FeedbackRow>()
+        const row = assertOk(result)
+        return row ? toFeedback(row) : null
+      },
+    },
+    classes: {
+      async create(input: CreateClassInput) {
+        const result = await db
+          .from('teaching_classes')
+          .insert({
+            school_name: input.schoolName,
+            name: input.name,
+            subject: input.subject,
+            teacher_id: input.teacherId,
+            teacher_name: input.teacherName,
+            join_code: input.joinCode,
+          })
+          .select('*')
+          .single<TeachingClassRow>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: class insert returned no row')
+        return toTeachingClass(row)
+      },
+      async findById(id) {
+        const result = await db
+          .from('teaching_classes')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle<TeachingClassRow>()
+        const row = assertOk(result)
+        return row ? toTeachingClass(row) : null
+      },
+      async findByJoinCode(code) {
+        const result = await db
+          .from('teaching_classes')
+          .select('*')
+          .eq('join_code', code.trim().toUpperCase())
+          .maybeSingle<TeachingClassRow>()
+        const row = assertOk(result)
+        return row ? toTeachingClass(row) : null
+      },
+      async listByTeacher(teacherId) {
+        const result = await db
+          .from('teaching_classes')
+          .select('*')
+          .eq('teacher_id', teacherId)
+          .order('created_at', { ascending: false })
+        return (assertOk(result) ?? []).map(toTeachingClass)
+      },
+      async listByStudent(studentId) {
+        const memberResult = await db
+          .from('class_members')
+          .select('class_id')
+          .eq('student_id', studentId)
+        const classIds = (assertOk(memberResult) ?? []).map(
+          (row: { class_id: string }) => row.class_id,
+        )
+        if (classIds.length === 0) return []
+        const result = await db
+          .from('teaching_classes')
+          .select('*')
+          .in('id', classIds)
+          .order('created_at', { ascending: false })
+        return (assertOk(result) ?? []).map(toTeachingClass)
+      },
+      async isMember(classId, studentId) {
+        const result = await db
+          .from('class_members')
+          .select('class_id')
+          .eq('class_id', classId)
+          .eq('student_id', studentId)
+          .maybeSingle<{ class_id: string }>()
+        return assertOk(result) !== null
+      },
+      async addMember(classId, studentId) {
+        const result = await db.from('class_members').upsert(
+          { class_id: classId, student_id: studentId },
+          { onConflict: 'class_id,student_id', ignoreDuplicates: true },
+        )
+        if (result.error) throw new Error(`Supabase error: ${result.error.message}`)
+      },
+      async detail(classId): Promise<ClassDetail | null> {
+        const classResult = await db
+          .from('teaching_classes')
+          .select('*')
+          .eq('id', classId)
+          .maybeSingle<TeachingClassRow>()
+        const classRow = assertOk(classResult)
+        if (!classRow) return null
+        const teachingClass = toTeachingClass(classRow)
+
+        const membersResult = await db
+          .from('class_members')
+          .select('student_id, joined_at')
+          .eq('class_id', classId)
+        const memberRows =
+          assertOk(membersResult) ?? ([] as Array<{ student_id: string; joined_at: string }>)
+        const userIds = memberRows.map((row) => row.student_id)
+
+        const profilesResult = userIds.length
+          ? await db.from('profiles').select('id, name, email').in('id', userIds)
+          : { data: [], error: null }
+        const profiles = assertOk(profilesResult) ?? []
+        const profileById = new Map(
+          profiles.map((profile: { id: string; name: string; email: string }) => [
+            profile.id,
+            profile,
+          ]),
+        )
+
+        const assignmentsResult = await db
+          .from('class_assignments')
+          .select('*')
+          .eq('class_id', classId)
+          .order('created_at', { ascending: false })
+        const assignmentRows = (assertOk(assignmentsResult) ?? []) as AssignmentRow[]
+        const assignmentIds = assignmentRows.map((row) => row.id)
+
+        const submissionsResult = assignmentIds.length
+          ? await db.from('assignment_submissions').select('*').in('assignment_id', assignmentIds)
+          : { data: [], error: null }
+        const submissions = (assertOk(submissionsResult) ?? []).map(toSubmission)
+
+        const runsResult = userIds.length
+          ? await db
+              .from('lab_runs')
+              .select('user_id, created_at')
+              .eq('subject', teachingClass.subject)
+              .gte('created_at', teachingClass.createdAt)
+              .in('user_id', userIds)
+          : { data: [], error: null }
+        const runs =
+          assertOk(runsResult) ?? ([] as Array<{ user_id: string; created_at: string }>)
+        const runStats = new Map<string, { count: number; last: string | null }>()
+        for (const run of runs) {
+          const current = runStats.get(run.user_id) ?? { count: 0, last: null }
+          current.count += 1
+          if (!current.last || run.created_at > current.last) current.last = run.created_at
+          runStats.set(run.user_id, current)
+        }
+
+        return {
+          class: teachingClass,
+          members: memberRows
+            .map((row) => {
+              const profile = profileById.get(row.student_id)
+              if (!profile) return null
+              const stats = runStats.get(row.student_id)
+              return {
+                studentId: profile.id,
+                studentName: profile.name,
+                studentEmail: profile.email,
+                joinedAt: row.joined_at,
+                labRuns: stats?.count ?? 0,
+                lastActiveAt: stats?.last ?? null,
+              }
+            })
+            .filter((member): member is NonNullable<typeof member> => member !== null)
+            .sort((left, right) => left.studentName.localeCompare(right.studentName)),
+          assignments: assignmentRows.map(toAssignment),
+          submissions,
+        }
+      },
+    },
+    assignments: {
+      async create(input: CreateAssignmentInput) {
+        const result = await db
+          .from('class_assignments')
+          .insert({
+            class_id: input.classId,
+            teacher_id: input.teacherId,
+            title: input.title,
+            instructions: input.instructions,
+            subject: input.subject,
+            due_at: input.dueAt,
+          })
+          .select('*')
+          .single<AssignmentRow>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: assignment insert returned no row')
+        return toAssignment(row)
+      },
+      async findById(id) {
+        const result = await db
+          .from('class_assignments')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle<AssignmentRow>()
+        const row = assertOk(result)
+        return row ? toAssignment(row) : null
+      },
+      async listForStudent(studentId): Promise<StudentAssignment[]> {
+        const memberResult = await db
+          .from('class_members')
+          .select('class_id')
+          .eq('student_id', studentId)
+        const classIds = (assertOk(memberResult) ?? []).map(
+          (row: { class_id: string }) => row.class_id,
+        )
+        if (classIds.length === 0) return []
+
+        const classesResult = await db.from('teaching_classes').select('*').in('id', classIds)
+        const classes = (assertOk(classesResult) ?? []).map(toTeachingClass)
+        const classById = new Map(classes.map((teachingClass) => [teachingClass.id, teachingClass]))
+
+        const assignmentsResult = await db
+          .from('class_assignments')
+          .select('*')
+          .in('class_id', classIds)
+        const assignmentRows = (assertOk(assignmentsResult) ?? []) as AssignmentRow[]
+        const assignmentIds = assignmentRows.map((row) => row.id)
+
+        const submissionsResult = assignmentIds.length
+          ? await db
+              .from('assignment_submissions')
+              .select('*')
+              .eq('student_id', studentId)
+              .in('assignment_id', assignmentIds)
+          : { data: [], error: null }
+        const submissions = (assertOk(submissionsResult) ?? []).map(toSubmission)
+        const submissionByAssignment = new Map(
+          submissions.map((submission) => [submission.assignmentId, submission]),
+        )
+
+        return assignmentRows
+          .map((row) => {
+            const teachingClass = classById.get(row.class_id)
+            const submission = submissionByAssignment.get(row.id)
+            return {
+              ...toAssignment(row),
+              className: teachingClass?.name ?? '',
+              teacherName: teachingClass?.teacherName ?? '',
+              submittedAt: submission?.submittedAt ?? null,
+              note: submission?.note ?? null,
+            } satisfies StudentAssignment
+          })
+          .sort((left, right) => {
+            if (left.submittedAt === null && right.submittedAt !== null) return -1
+            if (left.submittedAt !== null && right.submittedAt === null) return 1
+            return (left.dueAt ?? left.createdAt).localeCompare(right.dueAt ?? right.createdAt)
+          })
+      },
+      async submit(assignmentId, studentId, note) {
+        const result = await db
+          .from('assignment_submissions')
+          .upsert(
+            {
+              assignment_id: assignmentId,
+              student_id: studentId,
+              submitted_at: new Date().toISOString(),
+              note,
+            },
+            { onConflict: 'assignment_id,student_id' },
+          )
+          .select('*')
+          .single<SubmissionRow>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: submission upsert returned no row')
+        return toSubmission(row)
+      },
+    },
+    activity: {
+      async recordRun(userId, subject, experimentName) {
+        const result = await db
+          .from('lab_runs')
+          .insert({
+            user_id: userId,
+            subject,
+            experiment_name: experimentName,
+          })
+          .select('*')
+          .single<LabRunRow>()
+        const row = assertOk(result)
+        if (!row) throw new Error('Supabase error: lab run insert returned no row')
+        return toLabRun(row)
+      },
+      async hasRunSince(userId, subject, since) {
+        const result = await db
+          .from('lab_runs')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .eq('subject', subject)
+          .gte('created_at', since)
+        if (result.error) throw new Error(`Supabase error: ${result.error.message}`)
+        return (result.count ?? 0) > 0
       },
     },
   }

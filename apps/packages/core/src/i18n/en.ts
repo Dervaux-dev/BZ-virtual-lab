@@ -1,3 +1,5 @@
+﻿import { practicalI18n } from './practical'
+
 export const en = {
   app: {
     name: 'BZ Virtual Lab',
@@ -107,7 +109,7 @@ export const en = {
     pourContents: 'Pour selected contents into beaker',
     needVessel: 'Add a beaker, test tube or flask to the bench first.',
     needTarget: 'Choose a vessel to pour into.',
-    targetFull: 'That vessel is already full — empty it or raise its capacity.',
+    targetFull: 'That vessel is already full â€” empty it or raise its capacity.',
     invalidAmount: 'Enter an amount greater than zero.',
     sameVessel: 'Pick a different vessel as the target.',
     ignite: 'Ignite burner',
@@ -125,6 +127,7 @@ export const en = {
     empty: 'No items match your search.',
     dragHint: 'Drag an item onto the bench.',
     all: 'All',
+    items: 'items',
     settingsCount: '{{value}} settings',
     categories: {
       glassware: 'Glassware',
@@ -172,7 +175,7 @@ export const en = {
     wires: '{{count}} wires',
     hint: 'Drag items from the library, then select one to edit it.',
     title3d: '3D Laboratory Workspace',
-    hint3d: 'Drag objects to position · Double-click a burner to ignite · Scroll to zoom · Right-drag to view',
+    hint3d: 'Drag objects to position Â· Double-click a burner to ignite Â· Scroll to zoom Â· Right-drag to view',
     pause: 'Pause',
     resume: 'Resume',
     ready: 'Ready',
@@ -221,6 +224,8 @@ export const en = {
     microscope: 'Microscope',
     petriDish: 'Petri dish',
     glassSlide: 'Glass slide',
+    micropipette: 'Micropipette',
+    testTubeRack: 'Test tube rack',
     leaf: 'Leaf',
     pendulum: 'Pendulum',
     spring: 'Spring',
@@ -249,6 +254,7 @@ export const en = {
   },
   mobile: {
     equipment: 'Tap equipment to add',
+    added: 'Added {{name}} to the bench',
     benchHint: 'Drag an item to move it; tap to select it.',
     offlineReady: 'Offline ready',
     move: 'Move',
@@ -273,5 +279,27 @@ export const en = {
     synced: 'Synced with server',
     pending: 'Pending sync',
     offline: 'Local only',
+  },
+  feedback: {
+    title: 'Send Feedback',
+    subtitle: 'Help us improve BZ Virtual Lab.',
+    rating: 'Rating',
+    message: 'Message',
+    messagePlaceholder: 'Tell us what you liked or what needs correcting...',
+    submit: 'Send feedback',
+    sending: 'Sending...',
+    success: 'Thank you! Your feedback has been received.',
+    error: 'Could not send feedback. Please try again.',
+    listTitle: 'Feedback',
+    statusOpen: 'Open',
+    statusCorrected: 'Corrected',
+    statusDismissed: 'Dismissed',
+    correctedAt: 'Corrected',
+    send: 'Send feedback',
+    sendDesc: 'Share your suggestions or report an issue.',
+  },
+  practical: {
+    ...practicalI18n.en.practical,
+    levels: practicalI18n.en.levels,
   },
 }

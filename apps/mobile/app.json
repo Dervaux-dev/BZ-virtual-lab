@@ -9,7 +9,14 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-6522672787856425~6418628859",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
@@ -38,6 +45,12 @@
         "projectId": "0001eff3-01e3-4a1c-bd50-d91c3f5c8515"
       }
     },
-    "owner": "inezayvesdelvo"
+    "owner": "inezayvesdelvo",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0001eff3-01e3-4a1c-bd50-d91c3f5c8515"
+    }
   }
 }

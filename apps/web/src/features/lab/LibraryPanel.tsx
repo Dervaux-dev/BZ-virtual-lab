@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AdSlot } from '../../components/AdSlot'
 import type { ItemType, Subject } from '../../lib/types'
 import { useCatalog } from '../../store/catalog'
 
@@ -150,6 +151,8 @@ export function LibraryPanel({ subject }: { subject: Subject }) {
         </ul>
 
         <p className={`mt-4 text-[11px] ${physicsDashboard ? 'text-[#64748b]' : chemistry ? 'text-[#7186a8]' : 'text-[#7a9487]'}`}>{t('library.dragHint')}</p>
+
+        <AdSlot className="mt-4" />
       </div>
     </aside>
   )

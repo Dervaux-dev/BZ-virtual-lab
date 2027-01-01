@@ -18,13 +18,13 @@ describe('Catalog specifications', () => {
   })
 
   it('contains the bundled item types across all subjects', () => {
-    expect(itemTypes).toHaveLength(21)
+    expect(itemTypes).toHaveLength(23)
 
     const chemItems = itemsForSubject('chemistry')
     expect(chemItems).toHaveLength(6)
 
     const bioItems = itemsForSubject('biology')
-    expect(bioItems).toHaveLength(4)
+    expect(bioItems).toHaveLength(6)
 
     const physItems = itemsForSubject('physics')
     expect(physItems).toHaveLength(11)

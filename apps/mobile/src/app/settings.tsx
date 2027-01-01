@@ -68,8 +68,22 @@ export default function SettingsScreen() {
             <Text style={styles.aboutText}>
               BZ Virtual Lab Mobile is designed for Rwandan primary and secondary school students to simulate Chemistry, Biology, and Physics experiments directly on low-spec Android phones and tablets with full offline support.
             </Text>
-            <Text style={styles.versionText}>Version 1.0.0 (Expo SDK 58, Hermes)</Text>
+            <Text style={styles.versionText}>Version 2.0.0 (Expo SDK 58, Hermes)</Text>
           </View>
+        </View>
+
+        {/* Feedback */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t('feedback.title')}</Text>
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => router.push('/feedback')}
+            accessibilityRole="button"
+            accessibilityLabel={t('feedback.title')}
+          >
+            <Text style={styles.cardTitle}>{t('feedback.send')}</Text>
+            <Text style={styles.cardDesc}>{t('feedback.sendDesc')}</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -179,5 +193,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#94a3b8',
     marginTop: 12,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 2,
+  },
+  cardDesc: {
+    fontSize: 13,
+    color: '#64748b',
   },
 })

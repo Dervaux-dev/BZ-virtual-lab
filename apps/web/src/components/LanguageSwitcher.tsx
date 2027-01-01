@@ -11,7 +11,7 @@ export function LanguageSwitcher({
   variant,
 }: {
   dark?: boolean
-  variant?: 'blue'
+  variant?: 'blue' | 'slate'
 }) {
   const { i18n } = useTranslation()
   const current = i18n.language.split('-')[0]
@@ -19,6 +19,8 @@ export function LanguageSwitcher({
   let className = 'rounded border border-[#c7d8cd] bg-white px-2 py-1 text-xs text-[#0b3d2c] outline-none'
   if (variant === 'blue') {
     className = 'rounded-lg border border-[#cbd2f7] bg-white px-2 py-1 text-xs text-[#172554] outline-none'
+  } else if (variant === 'slate') {
+    className = 'rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-slate-100 outline-none'
   } else if (dark) {
     className = 'rounded border border-[#2f6b45] bg-[#12503a] px-2 py-1 text-xs text-white outline-none'
   }

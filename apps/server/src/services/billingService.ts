@@ -100,6 +100,7 @@ export async function applySchoolAccessCode(userId: string, value: string): Prom
   const code = await store.schoolCodes.findActiveByCode(value.trim().toUpperCase())
   if (!code) throw new HttpError(400, 'The school access code is invalid or inactive', 'INVALID_SCHOOL_CODE')
   await store.access.assignSchoolCode(userId, code.id)
+  await store.users.setSchoolName(userId, code.schoolName)
 }
 
 export function verifySchoolAdminKey(suppliedKey: string | undefined): void {

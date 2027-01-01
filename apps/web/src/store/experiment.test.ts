@@ -66,6 +66,20 @@ describe('experiment lab actions', () => {
     expect(useExperiment.getState().pour).toBeNull()
   })
 
+  it('loads a ready-to-run acid-base neutralisation demonstration', () => {
+    useExperiment.getState().loadNeutralisationDemo('Acid-base neutralisation')
+
+    const state = useExperiment.getState()
+    expect(state.name).toBe('Acid-base neutralisation')
+    expect(state.items).toHaveLength(2)
+    expect(state.items.map((item) => item.props.contents)).toEqual([
+      'hydrochloric-acid',
+      'sodium-hydroxide',
+    ])
+    expect(state.items.map((item) => item.props.volume)).toEqual([50, 50])
+    expect(state.runState).toBe('ready')
+  })
+
   it('positions a burner under a beaker and toggles its flame', () => {
     useExperiment.getState().addItem(beakerType, { x: 200, y: 120 })
     const beakerId = useExperiment.getState().items[0].id
@@ -122,5 +136,57 @@ describe('experiment lab actions', () => {
     expect(source.props.liquidLevel).toBe(35)
     expect(source.props.contents).toBe('hydrochloric-acid')
     expect(target.props.volume).toBe(200)
+  })
+
+  it('moves reagent additions from the source into the target when pouring contents', () => {
+    useExperiment.getState().addItem(beakerType, { x: 100, y: 100 })
+    const sourceId = useExperiment.getState().items[0].id
+    useExperiment.getState().updateItemProp(sourceId, 'contents', 'hydrochloric-acid')
+    useExperiment.getState().updateItemProp(sourceId, 'volume', 50)
+    useExperiment.getState().updateItemProp(sourceId, 'reagentAdditions', [
+      { reagent: 'hydrochloric-acid', amount: 50, phase: 'liquid' },
+    ])
+
+    useExperiment.getState().addItem(beakerType, { x: 300, y: 100 })
+    const targetId = useExperiment.getState().items[1].id
+    useExperiment.getState().pourSelectedIntoVessel(sourceId, targetId)
+    const pour = useExperiment.getState().pour
+    if (!pour) throw new Error('Expected a pour action')
+    useExperiment.getState().completePour(pour.id)
+
+    const [source, target] = useExperiment.getState().items
+    expect(source.props.reagentAdditions).toEqual([])
+    expect(source.props.volume).toBe(0)
+    expect(target.props.reagentAdditions).toEqual([
+      { reagent: 'hydrochloric-acid', amount: 50, phase: 'liquid' },
+    ])
+  })
+
+  it('refuses to start a pour when the target vessel is already full', () => {
+    useExperiment.getState().addItem(beakerType, { x: 100, y: 100 })
+    const beakerId = useExperiment.getState().items[0].id
+    useExperiment.getState().updateItemProp(beakerId, 'volume', 200)
+
+    useExperiment.getState().pourIntoVessel(beakerId, 'hydrochloric-acid', 50)
+
+    expect(useExperiment.getState().pour).toBeNull()
+    expect(useExperiment.getState().lastAddition).toBeNull()
+  })
+
+  it('ignores a stale completion so an active pour still finishes', () => {
+    useExperiment.getState().addItem(beakerType, { x: 100, y: 100 })
+    const beakerId = useExperiment.getState().items[0].id
+
+    useExperiment.getState().pourIntoVessel(beakerId, 'hydrochloric-acid', 25)
+    const active = useExperiment.getState().pour
+    if (!active) throw new Error('Expected a pour action')
+
+    useExperiment.getState().completePour('stale-pour-id')
+    expect(useExperiment.getState().pour?.id).toBe(active.id)
+
+    vi.advanceTimersByTime(1800)
+
+    expect(useExperiment.getState().pour).toBeNull()
+    expect(useExperiment.getState().items[0].props.volume).toBe(25)
   })
 })

@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import jwt, { type SignOptions } from 'jsonwebtoken'
 import { env } from '../config/env'
 import { HttpError } from '../lib/errors'
-import type { LoginInput, RegisterInput } from '../lib/schemas'
+import type { LoginInput, ProvisionTeacherInput, RegisterInput } from '../lib/schemas'
 import { getStore } from '../store'
 import type { StoredUser, User } from '../types/domain'
 
@@ -53,7 +53,7 @@ export async function registerUser(input: RegisterInput): Promise<{ user: User; 
     passwordHash,
     role: 'student',
     subjects: [],
-    schoolName: undefined,
+    schoolName: schoolCode?.schoolName,
     schoolCodeId: schoolCode?.id ?? null,
   })
 
@@ -95,4 +95,30 @@ export async function loginUser(input: LoginInput): Promise<{ user: User; token:
   }
 
   return { user: toPublicUser(user), token: signToken(user) }
+}
+
+export async function provisionTeacher(
+  input: ProvisionTeacherInput,
+  schoolName: string,
+): Promise<User> {
+  const store = getStore()
+  const email = input.email.toLowerCase()
+  if (await store.users.findByEmail(email)) {
+    throw new HttpError(409, 'An account with this email already exists', 'EMAIL_TAKEN')
+  }
+  const passwordHash = await bcrypt.hash(input.password, 10)
+  const user = await store.users.create({
+    name: input.name.trim(),
+    email,
+    passwordHash,
+    role: 'teacher',
+    subjects: input.subjects,
+    schoolName: schoolName.trim(),
+  })
+  return toPublicUser(user)
+}
+
+export async function listTeachers(schoolName: string): Promise<User[]> {
+  const teachers = await getStore().users.listBySchool(schoolName, 'teacher')
+  return teachers.map(toPublicUser)
 }

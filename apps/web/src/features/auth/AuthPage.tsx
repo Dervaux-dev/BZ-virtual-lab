@@ -35,8 +35,11 @@ export function AuthPage() {
     event.preventDefault()
     try {
       if (isRegister) {
-        await register(name, email, password, schoolCode.trim() || undefined)
-        navigate('/subscribe')
+        const code = schoolCode.trim()
+        await register(name, email, password, code || undefined)
+        // A school code is checked during registration, so the student
+        // already has access and skips the individual payment screen.
+        navigate(code ? '/subjects' : '/subscribe')
       } else {
         await login(email, password)
         const user = useSession.getState().user

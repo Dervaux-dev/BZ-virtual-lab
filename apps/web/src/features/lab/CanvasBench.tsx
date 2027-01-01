@@ -1,12 +1,22 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import Konva from 'konva'
 import { LIQUID_COLORS, liquidLevelFromProps } from '@bz/core'
 import { Circle, Group, Layer, Line, Rect, Stage, Text } from 'react-konva'
 import { useElementSize } from '../../hooks/useElementSize'
 import type { ItemType, Subject } from '../../lib/types'
 import { useCatalog } from '../../store/catalog'
 import { useExperiment } from '../../store/experiment'
+import { useRenderMode } from '../../store/renderMode'
 import type { ConnectionEndpoint } from '../../lib/types'
+
+// The 2D bench redraws on every drag frame, so on low-end devices cap the
+// canvas backing store below the native devicePixelRatio — full DPR2-3
+// quadruples (or worse) the pixels pushed each frame on an Android Go phone.
+if (useRenderMode.getState().lowEnd) {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  Konva.pixelRatio = Math.min(dpr, 1.5)
+}
 
 const GRID = 40
 const DND_MIME = 'application/x-bz-item'

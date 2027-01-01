@@ -23,6 +23,14 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   }
 }
 
+export const requireTeacher: RequestHandler = (req, _res, next) => {
+  if (req.user?.role !== 'teacher') {
+    next(new HttpError(403, 'Teacher access required', 'FORBIDDEN'))
+    return
+  }
+  next()
+}
+
 export const requireSchoolAdmin: RequestHandler = (req, _res, next) => {
   if (req.user?.role !== 'admin' || !req.user.schoolName) {
     next(new HttpError(403, 'School administrator access required', 'FORBIDDEN'))

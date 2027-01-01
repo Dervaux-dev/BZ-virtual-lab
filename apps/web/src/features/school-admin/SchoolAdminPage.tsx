@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
-import { api, ApiError, type SchoolAccessCode } from '../../lib/api'
+import { api, ApiError, type Feedback, type SchoolAccessCode } from '../../lib/api'
 import { useSession } from '../../store/session'
 
 function formatDate(value: string | null): string {
@@ -22,8 +22,10 @@ export function SchoolAdminPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [feedbacks, setFeedbacks] = useState<Feedback[]>([])
+  const [feedbackLoading, setFeedbackLoading] = useState(true)
 
-  const loadCodes = async (): Promise<void> => {
+  const loadCodes = useCallback(async (): Promise<void> => {
     setLoading(true)
     setError('')
     try {
@@ -33,11 +35,20 @@ export function SchoolAdminPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [t])
 
   useEffect(() => {
     void loadCodes()
-  }, [])
+    void (async () => {
+      try {
+        setFeedbacks(await api.listFeedback())
+      } catch {
+        // Feedback list is supplementary; failure must not block the page.
+      } finally {
+        setFeedbackLoading(false)
+      }
+    })()
+  }, [loadCodes])
 
   const handleCreate = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
@@ -72,6 +83,18 @@ export function SchoolAdminPage() {
       setCodes((current) => current.map((item) => (item.id === updated.id ? updated : item)))
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : t('schoolAdmin.deactivateFailed'))
+    }
+  }
+
+  const handleFeedbackStatus = async (
+    feedback: Feedback,
+    status: Feedback['status'],
+  ): Promise<void> => {
+    try {
+      const updated = await api.updateFeedbackStatus(feedback.id, status)
+      setFeedbacks((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+    } catch (requestError) {
+      setError(requestError instanceof ApiError ? requestError.message : t('schoolAdmin.loadFailed'))
     }
   }
 
@@ -212,6 +235,64 @@ export function SchoolAdminPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-xl font-semibold">{t('schoolAdmin.feedbackTitle')}</h2>
+            <p className="mt-1 text-sm text-[#6470a3]">{t('schoolAdmin.feedbackSubtitle')}</p>
+            {feedbackLoading ? (
+              <p className="mt-4 text-sm text-[#6470a3]">{t('common.loading')}</p>
+            ) : feedbacks.length === 0 ? (
+              <p className="mt-4 text-sm text-[#6470a3]">{t('schoolAdmin.noFeedback')}</p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {feedbacks.map((feedback) => (
+                  <li key={feedback.id} className="rounded-xl border border-[#e0e3fb] bg-white p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-sm font-semibold text-[#172554]">
+                          {'★'.repeat(feedback.rating)}
+                          <span className="text-[#cbd2f7]">{'★'.repeat(5 - feedback.rating)}</span>
+                        </div>
+                        <p className="mt-1 text-sm text-[#3b4677]">{feedback.message}</p>
+                        <p className="mt-1 text-xs text-[#7b86ab]">{formatDate(feedback.createdAt)}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                            feedback.status === 'open'
+                              ? 'bg-amber-100 text-amber-700'
+                              : feedback.status === 'corrected'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {t(`schoolAdmin.feedbackStatus.${feedback.status}`)}
+                        </span>
+                        {feedback.status !== 'corrected' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleFeedbackStatus(feedback, 'corrected')}
+                            className="rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700"
+                          >
+                            {t('schoolAdmin.markCorrected')}
+                          </button>
+                        )}
+                        {feedback.status !== 'dismissed' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleFeedbackStatus(feedback, 'dismissed')}
+                            className="rounded-lg border border-[#cbd2f7] px-3 py-1.5 text-xs font-semibold text-[#6268d9]"
+                          >
+                            {t('schoolAdmin.dismiss')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </section>

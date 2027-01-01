@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@bz/core': fileURLToPath(
-        new URL('../packages/core/src/index.ts', import.meta.url),
+        new URL('../../packages/core/src/index.ts', import.meta.url),
       ),
     },
   },
@@ -27,11 +27,31 @@ export default defineConfig({
     chunkSizeWarningLimit: 1400,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          charts: ['chart.js', 'react-chartjs-2'],
-          konva: ['konva', 'react-konva'],
-          i18n: ['i18next', 'react-i18next'],
+        // Function form: matches the real module ids in the graph (the
+        // object form misses react/jsx-runtime, whose CJS interop modules
+        // would otherwise land in the charts chunk and drag all of chart.js
+        // into the first paint).
+        manualChunks(id: string) {
+          const path = id.replace(/\\/g, '/')
+          if (
+            path.includes('/node_modules/react/') ||
+            path.includes('/node_modules/react-dom/') ||
+            path.includes('/node_modules/react-router') ||
+            path.includes('/node_modules/scheduler/') ||
+            path.includes('/jsx-runtime')
+          ) {
+            return 'react'
+          }
+          if (
+            path.includes('/node_modules/chart.js/') ||
+            path.includes('/node_modules/@kurkle/color/') ||
+            path.includes('/node_modules/react-chartjs-2/')
+          ) {
+            return 'charts'
+          }
+          if (path.includes('/node_modules/konva/') || path.includes('/node_modules/react-konva/')) return 'konva'
+          if (path.includes('/node_modules/i18next/') || path.includes('/node_modules/react-i18next/')) return 'i18n'
+          return undefined
         },
       },
     },

@@ -12,6 +12,17 @@ function reagentLabel(id: string, fallback: string): string {
   return id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()) || fallback
 }
 
+function numberProp(props: Record<string, unknown>, key: string, fallback: number): number {
+  const value = props[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function freeSpace(vessel: Item | undefined, reagentId: string): number {
+  if (!vessel) return 0
+  if ((REAGENTS[reagentId]?.phase ?? 'liquid') !== 'liquid') return Number.POSITIVE_INFINITY
+  return numberProp(vessel.props, 'capacity', 250) - numberProp(vessel.props, 'volume', 0)
+}
+
 export function LabActionsPanel({ subject, item }: { subject: Subject; item?: Item }) {
   const { t } = useTranslation()
   const items = useExperiment((state) => state.items)
@@ -39,12 +50,13 @@ export function LabActionsPanel({ subject, item }: { subject: Subject; item?: It
   const selectedContents = selectedVessel && typeof selectedVessel.props.contents === 'string' ? selectedVessel.props.contents : 'none'
 
   useEffect(() => {
-    if (selectedVessel && !targetId) setTargetId(selectedVessel.id)
-    if (!targetId && vessels.length > 0) setTargetId(vessels[0].id)
+    if (targetId && vessels.some((vessel) => vessel.id === targetId)) return
+    setTargetId((selectedVessel ?? vessels[0])?.id ?? '')
   }, [selectedVessel, targetId, vessels])
 
   useEffect(() => {
-    if (vessels.length > 0 && !burnerTargetId) setBurnerTargetId(vessels[0].id)
+    if (burnerTargetId && vessels.some((vessel) => vessel.id === burnerTargetId)) return
+    setBurnerTargetId(vessels[0]?.id ?? '')
   }, [burnerTargetId, vessels])
 
   if (subject !== 'chemistry') return null
@@ -55,6 +67,20 @@ export function LabActionsPanel({ subject, item }: { subject: Subject; item?: It
     'rounded-md border border-[#bfd4f5] bg-white px-2 py-1.5 text-xs font-semibold text-[#172554] transition hover:bg-[#e8f0ff] disabled:cursor-not-allowed disabled:opacity-40'
   const nameOf = (vessel: Item): string =>
     vessel.label.trim() || t(`items.${reagentLabel(vessel.typeId, vessel.typeId)}`, { defaultValue: vessel.typeId })
+
+  const targetVessel = vessels.find((vessel) => vessel.id === targetId)
+  const blockedBecause = (reagentId: string): string | null => {
+    if (vessels.length === 0) return t('actions.needVessel')
+    if (!targetVessel) return t('actions.needTarget')
+    if (freeSpace(targetVessel, reagentId) <= 0) return t('actions.targetFull')
+    return null
+  }
+  const pourReason = pour ? null : blockedBecause(reagent) ?? (amount <= 0 ? t('actions.invalidAmount') : null)
+  const contentsReason = pour
+    ? null
+    : selectedVessel && targetVessel?.id === selectedVessel.id
+      ? t('actions.sameVessel')
+      : blockedBecause(selectedContents)
 
   return (
     <div className="space-y-3 rounded-lg border border-[#c3d5f4] bg-white/70 p-3">
@@ -103,11 +129,15 @@ export function LabActionsPanel({ subject, item }: { subject: Subject; item?: It
       <button
         type="button"
         className={`${buttonClass} w-full border-[#93b4f3] bg-[#dce9ff]`}
-        disabled={Boolean(pour) || vessels.length === 0 || !targetId || amount <= 0}
+        disabled={Boolean(pour) || Boolean(pourReason)}
         onClick={() => pourIntoVessel(targetId, reagent, amount)}
       >
         {t('actions.pour')}
       </button>
+
+      {pourReason && (
+        <p className="text-[11px] font-medium text-[#b45309]">{pourReason}</p>
+      )}
 
       {pour && (
         <p className="rounded-md bg-[#e8f0ff] px-2 py-1 text-[11px] font-semibold text-[#1d4ed8]">
@@ -124,11 +154,14 @@ export function LabActionsPanel({ subject, item }: { subject: Subject; item?: It
         <button
           type="button"
           className={`${buttonClass} w-full`}
-          disabled={Boolean(pour) || vessels.length === 0}
+          disabled={Boolean(pour) || Boolean(contentsReason)}
           onClick={() => pourSelectedIntoVessel(selectedVessel.id, targetId || vessels[0].id)}
         >
           {t('actions.pourContents')}
         </button>
+      )}
+      {selectedVessel && selectedContents !== 'none' && REAGENTS[selectedContents] && contentsReason && (
+        <p className="text-[11px] font-medium text-[#b45309]">{contentsReason}</p>
       )}
 
       {burner && (

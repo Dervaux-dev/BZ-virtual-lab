@@ -28,6 +28,7 @@ export function ExperimentControls() {
   const pauseRun = useExperiment((state) => state.pauseRun)
   const resumeRun = useExperiment((state) => state.resumeRun)
   const resetRun = useExperiment((state) => state.resetRun)
+  const loadNeutralisationDemo = useExperiment((state) => state.loadNeutralisationDemo)
   const setSimulationSpeed = useExperiment((state) => state.setSimulationSpeed)
   const catalogTypes = useCatalog((state) => state.itemsBySubject[subject])
   const ownerId = useSession((state) => state.user?.id ?? '')
@@ -76,6 +77,15 @@ export function ExperimentControls() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3">
       <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-white/90 p-1 shadow-lg">
+        {subject === 'chemistry' ? (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => loadNeutralisationDemo(t('actions.neutralisationDemoName'))}
+          >
+            {t('actions.neutralisationDemo')}
+          </button>
+        ) : null}
         <button type="button" className={buttonClass} disabled={runState === 'running'} onClick={handleRun}>
           {subject === 'chemistry' ? t('actions.startReaction') : t('toolbar.run')}
         </button>

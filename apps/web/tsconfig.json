@@ -2,7 +2,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@bz/core": ["../packages/core/src/index.ts"]
+      "@bz/core": ["../../packages/core/src/index.ts"]
     },
     "target": "ES2022",
     "useDefineForClassFields": true,

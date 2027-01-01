@@ -5,7 +5,6 @@ import { LanguageSwitcher } from '../../components/LanguageSwitcher'
 import { api, ApiError } from '../../lib/api'
 import type { Experiment, Subject } from '../../lib/types'
 import { useExperiment } from '../../store/experiment'
-import { useRenderMode } from '../../store/renderMode'
 import { useSession } from '../../store/session'
 import { PeriodicTable } from './PeriodicTable'
 
@@ -28,8 +27,6 @@ export function Toolbar({ subject }: { subject: Subject }) {
   const newExperiment = useExperiment((state) => state.newExperiment)
   const loadExperiment = useExperiment((state) => state.loadExperiment)
   const markSaved = useExperiment((state) => state.markSaved)
-  const renderMode = useRenderMode((state) => state.mode)
-  const toggleRenderMode = useRenderMode((state) => state.toggleMode)
 
   const user = useSession((state) => state.user)
   const isGuest = useSession((state) => state.isGuest)
@@ -38,6 +35,7 @@ export function Toolbar({ subject }: { subject: Subject }) {
   const physicsDashboard = subject === 'physics'
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [periodicOpen, setPeriodicOpen] = useState(false)
   const [experiments, setExperiments] = useState<Experiment[]>([])
@@ -53,6 +51,7 @@ export function Toolbar({ subject }: { subject: Subject }) {
 
   const handleSave = async (): Promise<void> => {
     setSaveStatus('saving')
+    setSaveError(null)
     try {
       const payload = {
         name: name.trim() || t('toolbar.untitled'),
@@ -64,8 +63,13 @@ export function Toolbar({ subject }: { subject: Subject }) {
       markSaved(saved)
       setSaveStatus('saved')
       window.setTimeout(() => setSaveStatus('idle'), 2000)
-    } catch {
+    } catch (error) {
       setSaveStatus('error')
+      // Status 0 means the request never reached the server; the bench is
+      // already kept as a local draft, so say so instead of a generic error.
+      setSaveError(
+        error instanceof ApiError && error.status === 0 ? t('offline.saveFailed') : t('errors.generic'),
+      )
     }
   }
 
@@ -91,7 +95,7 @@ export function Toolbar({ subject }: { subject: Subject }) {
   }
 
   return (
-    <header className={`shrink-0 px-3 py-2 text-white ${physicsDashboard ? 'bg-[#422006]' : chemistry ? 'bg-gradient-to-r from-[#6268d9] via-[#5359c4] to-[#767cf0]' : 'bg-[#6268d9]'}`}>
+    <header className="shrink-0 bg-gradient-to-r from-[#071a33] via-[#0b2342] to-[#102e55] px-3 py-2 text-white shadow-lg">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -156,7 +160,7 @@ export function Toolbar({ subject }: { subject: Subject }) {
             <span className={`text-[11px] font-semibold ${chemistry ? 'text-cyan-200' : 'text-[#9fd3b4]'}`}>{t('toolbar.saved')}</span>
           )}
           {saveStatus === 'error' && (
-            <span className="text-[11px] font-semibold text-[#ffb4b4]">{t('errors.generic')}</span>
+            <span className="text-[11px] font-semibold text-[#ffb4b4]">{saveError ?? t('errors.generic')}</span>
           )}
 
           <div className="flex items-center gap-1">
@@ -178,15 +182,6 @@ export function Toolbar({ subject }: { subject: Subject }) {
               +
             </button>
           </div>
-
-          {!physicsDashboard && <button
-            type="button"
-            className={toolbarButtonClass}
-            title={t('toolbar.renderMode')}
-            onClick={toggleRenderMode}
-          >
-            {renderMode === '3d' ? t('toolbar.mode3d') : t('toolbar.mode2d')}
-          </button>}
 
           {!physicsDashboard && (chemistry ? <LanguageSwitcher variant="blue" /> : <LanguageSwitcher dark />)}
 

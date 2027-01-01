@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Vibration,
   View,
 } from 'react-native'
 import { useTranslation } from 'react-i18next'
@@ -78,6 +79,27 @@ function portOptions(item: Item): string[] {
   return item.typeId === 'battery' || item.typeId === 'dc-supply' ? ['+', '-'] : ['left', 'right']
 }
 
+function trimReagentAdditions(
+  additions: ReagentAddition[],
+  reagent: string,
+  amount: number,
+  phase: ReagentAddition['phase'],
+): ReagentAddition[] {
+  let remaining = amount
+  const result: ReagentAddition[] = []
+  for (const addition of additions) {
+    if (remaining <= 0 || addition.reagent !== reagent || addition.phase !== phase) {
+      result.push(addition)
+      continue
+    }
+    const taken = Math.min(addition.amount, remaining)
+    remaining -= taken
+    const left = addition.amount - taken
+    if (left > 1e-9) result.push({ ...addition, amount: left })
+  }
+  return result
+}
+
 function addReagentToVessel(vessel: Item, reagentId: string, amount: number): Item {
   const reagent = REAGENTS[reagentId]
   if (!reagent) return vessel
@@ -142,6 +164,10 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
   const [selectedReagent, setSelectedReagent] = useState('hydrochloric-acid')
   const [pourAmount, setPourAmount] = useState('25')
   const [pourFeedback, setPourFeedback] = useState('')
+  const [addedMessage, setAddedMessage] = useState('')
+  const scrollRef = useRef<{ scrollTo(options: { y: number; animated?: boolean }): void } | null>(null)
+  const benchYRef = useRef(0)
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nextId = useRef(0)
 
   const selected = items.find((item) => item.id === selectedId) ?? null
@@ -238,6 +264,15 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
     setSelectedId(item.id)
     resetRun()
     setSaveMessage('')
+    // The bench sits below the Library in this scroll view, so without this
+    // the new item appears off-screen and the tap looks like it did nothing.
+    Vibration.vibrate(12)
+    setAddedMessage(t('mobile.added', { name: t(type.nameKey) }))
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current)
+    addedTimerRef.current = setTimeout(() => setAddedMessage(''), 3500)
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, benchYRef.current - 8), animated: true })
+    }, 60)
   }
 
   const updateSelected = (updater: (item: Item) => Item) => {
@@ -476,6 +511,10 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
       if (item.id === targetVessel.id) return addReagentToVessel(item, contents, acceptedAmount)
       if (item.id !== selectedVessel.id) return item
       const props = { ...item.props }
+      const additions = Array.isArray(props.reagentAdditions)
+        ? (props.reagentAdditions as ReagentAddition[])
+        : []
+      props.reagentAdditions = trimReagentAdditions(additions, contents, acceptedAmount, reagent.phase)
       if (reagent.phase === 'liquid') {
         const remaining = Math.max(0, numberProp(props, 'volume', 0) - acceptedAmount)
         props.volume = remaining
@@ -521,7 +560,13 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={(node) => {
+        scrollRef.current = node
+      }}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>{t('panels.workspace')}</Text>
         <TextInput
@@ -644,7 +689,12 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
         </View>
       )}
 
-      <View style={styles.sectionHeader}>
+      <View
+        style={styles.sectionHeader}
+        onLayout={(event) => {
+          benchYRef.current = event.nativeEvent.layout.y
+        }}
+      >
         <View style={styles.sectionHeaderLeft}>
           <Text style={styles.sectionTitle}>{benchTitle}</Text>
           {circuitMode ? (
@@ -656,6 +706,11 @@ export function MobileLabBench({ subject }: { subject: Subject }) {
         </TouchableOpacity>
       </View>
       <Text style={styles.hint}>{benchHint}</Text>
+      {addedMessage ? (
+        <View style={styles.addedBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.addedBannerText}>✓ {addedMessage}</Text>
+        </View>
+      ) : null}
       <View style={styles.renderModes}>
         {(['3d', '2d'] as const).map((mode) => (
           <TouchableOpacity
@@ -1126,6 +1181,8 @@ const styles = StyleSheet.create({
   primarySmallButtonText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
   buttonDisabled: { opacity: 0.45 },
   saveMessage: { color: '#166534', fontSize: 12, fontWeight: '600' },
+  addedBanner: { backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  addedBannerText: { color: '#065f46', fontSize: 13, fontWeight: '700' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },

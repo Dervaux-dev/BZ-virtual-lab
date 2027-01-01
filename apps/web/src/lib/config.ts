@@ -2,4 +2,4 @@ const configuredDownloadUrl = (import.meta.env.VITE_APP_DOWNLOAD_URL as string |
 
 export const APP_DOWNLOAD_URL =
   configuredDownloadUrl ||
-  'https://expo.dev/accounts/inezayvesdelvo/projects/bz-virtual-lab/builds/44294af6-3d5c-4805-9f1e-7a460643417c'
+  'https://expo.dev/accounts/inezayvesdelvo/projects/bz-virtual-lab/builds/8b46494d-9a52-4661-872a-c915e322a278'

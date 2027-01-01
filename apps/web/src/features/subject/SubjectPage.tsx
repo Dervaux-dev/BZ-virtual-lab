@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { practicals, practicalsForLevel, SCHOOL_LEVELS, type SchoolLevel } from '@bz/core'
 import { LanguageSwitcher } from '../../components/LanguageSwitcher'
+import { AdSlot } from '../../components/AdSlot'
 import { api } from '../../lib/api'
 import { APP_DOWNLOAD_URL } from '../../lib/config'
 import { useCatalog } from '../../store/catalog'
+import { useLevel } from '../../store/level'
 import { useSession } from '../../store/session'
+import { GraphicsModeSelector } from '../device-detection/GraphicsModeSelector'
+import { PackManager } from '../packs/PackManager'
+import { TeacherPanel } from '../teacher/TeacherPanel'
+import { FeedbackForm } from '../feedback/FeedbackForm'
+import { StudentTasksPanel } from '../teacher/StudentTasksPanel'
+import { StudentStartCard } from './StudentStartCard'
 
 export function SubjectPage() {
   const { t } = useTranslation()
@@ -16,6 +25,9 @@ export function SubjectPage() {
   const user = useSession((state) => state.user)
   const isGuest = useSession((state) => state.isGuest)
   const logout = useSession((state) => state.logout)
+  const level = useLevel((state) => state.level)
+  const setLevel = useLevel((state) => state.setLevel)
+  const levelPracticals = practicalsForLevel(practicals, level)
   const [onTrial, setOnTrial] = useState(false)
   const [trialDaysRemaining, setTrialDaysRemaining] = useState(0)
 
@@ -61,6 +73,15 @@ export function SubjectPage() {
               {t('subjects.downloadApp')}
             </a>
             <LanguageSwitcher />
+            {user?.role === 'teacher' && (
+              <button
+                type="button"
+                onClick={() => navigate('/teacher')}
+                className="rounded-lg border border-[#cbd2f7] px-3 py-1 text-xs font-semibold text-[#6268d9] hover:bg-[#f4f5ff]"
+              >
+                {t('teacher.title')}
+              </button>
+            )}
             {user && (
               <span className="text-sm text-[#6470a3]">
                 {t('subjects.welcome')} {user.name}
@@ -78,9 +99,49 @@ export function SubjectPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-10">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6268d9]">Science library</p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6268d9]">
+          {t('subjects.library')}
+        </p>
         <h1 className="mt-2 text-3xl font-bold text-[#172554]">{t('subjects.title')}</h1>
         <p className="mt-2 text-sm text-[#6470a3]">{t('subjects.subtitle')}</p>
+
+        {user?.role === 'student' && <StudentStartCard user={user} isGuest={isGuest} />}
+
+        <TeacherPanel />
+
+        <StudentTasksPanel />
+
+        <div className="mt-5">
+          <GraphicsModeSelector compact />
+        </div>
+
+        <div className="mt-4">
+          <PackManager />
+        </div>
+
+        <div className="mt-5 rounded-xl border border-[#e0e3fb] bg-white p-4">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6268d9]">
+            {t('practical.levels.title')}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {SCHOOL_LEVELS.map((option: SchoolLevel) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setLevel(option)}
+                aria-pressed={level === option}
+                className={[
+                  'min-h-10 rounded-lg border px-4 text-sm font-bold',
+                  level === option
+                    ? 'border-[#6268d9] bg-[#6268d9] text-white'
+                    : 'border-[#cbd2f7] bg-white text-[#4c559b] hover:bg-[#f4f5ff]',
+                ].join(' ')}
+              >
+                {t(`practical.levels.${option}`)}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {onTrial && (
           <p className="mt-4 rounded-lg border border-[#c7d2fe] bg-[#eef2ff] px-4 py-3 text-sm font-medium text-[#3730a3]">
@@ -121,6 +182,54 @@ export function SubjectPage() {
             </button>
           ))}
         </div>
+
+        <section className="mt-10">
+          <h2 className="text-2xl font-bold text-[#172554]">
+            {t('practical.practicalsFor', { level })}
+          </h2>
+          <p className="mt-1 text-sm text-[#6470a3]">{t('practical.practicalsSubtitle')}</p>
+
+          {levelPracticals.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-[#cbd2f7] bg-white p-6">
+              <p className="text-sm text-[#6470a3]">{t('practical.noPracticals', { level })}</p>
+              <button
+                type="button"
+                onClick={() => setLevel('S5')}
+                className="mt-3 min-h-11 rounded-lg bg-[#6268d9] px-4 text-sm font-semibold text-white hover:bg-[#5359c4]"
+              >
+                {t('practical.seeLevel', { level: 'S5' })}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {levelPracticals.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => navigate(`/practical/${entry.id}`)}
+                  className="flex h-full flex-col rounded-xl border border-[#e0e3fb] bg-white p-5 text-left shadow-[0_10px_30px_rgba(39,49,119,0.06)] transition hover:-translate-y-0.5 hover:border-[#6268d9]"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#6268d9]">
+                    <span>{t(`subjects.${entry.subject}`)}</span>
+                    <span className="rounded-full bg-[#f4f5ff] px-2 py-0.5 text-[#4c559b]">{entry.level}</span>
+                    <span className="text-[#8a93c4]">{t('practical.minutes', { count: entry.minutes })}</span>
+                  </div>
+                  <h3 className="mt-2 text-lg font-semibold text-[#172554]">
+                    {t(`practical.titles.${entry.id}`, { defaultValue: entry.title })}
+                  </h3>
+                  <p className="mt-1 flex-1 text-sm text-[#6470a3]">{entry.topic}</p>
+                  <span className="mt-3 text-sm font-semibold text-[#6268d9]">
+                    {entry.interactive ? t('practical.open') : t('practical.comingSoon')} →
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <FeedbackForm />
+
+        <AdSlot className="mt-10" />
       </main>
     </div>
   )

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./labGame.css";
+@import "./labGameDock.css";
 
 :root {
   color-scheme: light;

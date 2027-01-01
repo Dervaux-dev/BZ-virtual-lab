@@ -1,0 +1,48 @@
+{
+  "experimentId": "redox-titration-02",
+  "subject": "chemistry",
+  "items": [
+    {
+      "id": "b1",
+      "typeId": "beaker",
+      "label": "Beaker A",
+      "position": { "x": 0, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 250,
+        "contents": "hydrochloric-acid",
+        "volume": 40,
+        "liquidLevel": 18,
+        "liquidColor": "clear"
+      }
+    },
+    {
+      "id": "b2",
+      "typeId": "beaker",
+      "label": "Beaker B",
+      "position": { "x": 120, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 250,
+        "contents": "sodium-hydroxide",
+        "volume": 60,
+        "liquidLevel": 25,
+        "liquidColor": "clear"
+      }
+    },
+    {
+      "id": "ind",
+      "typeId": "methyl-orange",
+      "label": "Indicator",
+      "position": { "x": 240, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 100,
+        "contents": "methyl-orange",
+        "volume": 15,
+        "liquidLevel": 20,
+        "liquidColor": "#ff9900"
+      }
+    }
+  ]
+}

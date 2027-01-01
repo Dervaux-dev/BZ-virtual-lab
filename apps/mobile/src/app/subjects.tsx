@@ -10,9 +10,12 @@ import {
 import { useRouter } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { practicals, practicalsForLevel, SCHOOL_LEVELS, type SchoolLevel } from '@bz/core'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { AdBanner } from '../components/AdBanner'
 import { billingApi } from '../lib/billing'
 import { useCatalog } from '../store/catalog'
+import { useLevel } from '../store/level'
 import { useSession } from '../store/session'
 
 export default function SubjectsScreen() {
@@ -24,6 +27,10 @@ export default function SubjectsScreen() {
   const isGuest = useSession((state) => state.isGuest)
   const hydrated = useSession((state) => state.hydrated)
   const logout = useSession((state) => state.logout)
+  const level = useLevel((state) => state.level)
+  const setLevel = useLevel((state) => state.setLevel)
+  const hydrateLevel = useLevel((state) => state.hydrate)
+  const levelPracticals = practicalsForLevel(practicals, level)
   const [verifiedToken, setVerifiedToken] = useState<string | null>(null)
   const [trialDaysRemaining, setTrialDaysRemaining] = useState(0)
   const accessChecked = hydrated && (isGuest || Boolean(token && verifiedToken === token))
@@ -55,6 +62,10 @@ export default function SubjectsScreen() {
       active = false
     }
   }, [hydrated, isGuest, router, token])
+
+  useEffect(() => {
+    void hydrateLevel()
+  }, [hydrateLevel])
 
   const handleLogout = async () => {
     await logout()
@@ -123,6 +134,25 @@ export default function SubjectsScreen() {
           </View>
         ) : null}
 
+        <View style={styles.levelCard}>
+          <Text style={styles.levelLabel}>{t('practical.levels.title')}</Text>
+          <View style={styles.levelRow}>
+            {SCHOOL_LEVELS.map((option: SchoolLevel) => (
+              <TouchableOpacity
+                key={option}
+                onPress={() => void setLevel(option)}
+                style={[styles.levelChip, level === option && styles.levelChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: level === option }}
+              >
+                <Text style={[styles.levelChipText, level === option && styles.levelChipTextActive]}>
+                  {t(`practical.levels.${option}`)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         <View style={styles.grid}>
           {subjects.map((subject) => (
             <TouchableOpacity
@@ -145,6 +175,48 @@ export default function SubjectsScreen() {
             </TouchableOpacity>
           ))}
         </View>
+
+        <View style={styles.practicalsSection}>
+          <Text style={styles.practicalsTitle}>{t('practical.practicalsFor', { level })}</Text>
+          <Text style={styles.practicalsSubtitle}>{t('practical.practicalsSubtitle')}</Text>
+
+          {levelPracticals.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>{t('practical.noPracticals', { level })}</Text>
+              <TouchableOpacity
+                style={styles.emptyButton}
+                onPress={() => void setLevel('S5')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.emptyButtonText}>{t('practical.seeLevel', { level: 'S5' })}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            levelPracticals.map((entry) => (
+              <TouchableOpacity
+                key={entry.id}
+                style={styles.practicalCard}
+                onPress={() => router.push(`/practical/${entry.id}` as any)}
+                accessibilityRole="button"
+              >
+                <View style={styles.practicalMetaRow}>
+                  <Text style={styles.practicalMeta}>{t(`subjects.${entry.subject}`).toUpperCase()}</Text>
+                  <Text style={styles.practicalMetaBadge}>{entry.level}</Text>
+                  <Text style={styles.practicalMeta}>{t('practical.minutes', { count: entry.minutes })}</Text>
+                </View>
+                <Text style={styles.practicalTitle}>
+                  {t(`practical.titles.${entry.id}`, { defaultValue: entry.title })}
+                </Text>
+                <Text style={styles.practicalTopic}>{entry.topic}</Text>
+                <Text style={styles.practicalCta}>
+                  {entry.interactive ? t('practical.open') : t('practical.comingSoon')} →
+                </Text>
+              </TouchableOpacity>
+            ))
+          )}
+        </View>
+
+        <AdBanner />
       </ScrollView>
     </SafeAreaView>
   )
@@ -264,6 +336,135 @@ const styles = StyleSheet.create({
   },
   grid: {
     gap: 16,
+  },
+  levelCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    padding: 14,
+    marginBottom: 20,
+  },
+  levelLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: '#6268d9',
+  },
+  levelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  levelChip: {
+    minWidth: 52,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelChipActive: {
+    backgroundColor: '#6268d9',
+    borderColor: '#6268d9',
+  },
+  levelChipText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#4c559b',
+  },
+  levelChipTextActive: {
+    color: '#ffffff',
+  },
+  practicalsSection: {
+    marginTop: 24,
+    gap: 10,
+  },
+  practicalsTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0b3d2c',
+  },
+  practicalsSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    lineHeight: 18,
+  },
+  practicalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    padding: 16,
+    gap: 6,
+  },
+  practicalMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  practicalMeta: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: '#6268d9',
+  },
+  practicalMetaBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#4c559b',
+    backgroundColor: '#eef2ff',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  practicalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  practicalTopic: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  practicalCta: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#2563eb',
+    marginTop: 2,
+  },
+  emptyCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#cbd5e1',
+    padding: 16,
+    gap: 10,
+  },
+  emptyText: {
+    fontSize: 12,
+    color: '#64748b',
+    lineHeight: 18,
+  },
+  emptyButton: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 9,
+    backgroundColor: '#6268d9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyButtonText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ffffff',
   },
   card: {
     backgroundColor: '#ffffff',

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { OfflineNotice } from '../components/OfflineNotice'
@@ -7,15 +7,55 @@ import { api, ApiError } from '../lib/api'
 import { ErrorBoundary } from './ErrorBoundary'
 import { BillingPage } from '../features/billing/BillingPage'
 import { AuthPage } from '../features/auth/AuthPage'
-import { LabPage } from '../features/lab/LabPage'
 import { SubjectPage } from '../features/subject/SubjectPage'
 import { SchoolAdminPage } from '../features/school-admin/SchoolAdminPage'
+import { TeacherPage } from '../features/teacher/TeacherPage'
 import { useSession } from '../store/session'
+
+// Heavy 3D/workbench routes are lazy-loaded so Babylon.js never bloats initial cold start.
+const LabGamePage = lazy(() =>
+  import('../features/lab/game/LabGamePage').then((module) => ({ default: module.LabGamePage })),
+)
+const PracticalPage = lazy(() =>
+  import('../features/practicals/PracticalPage').then((module) => ({ default: module.PracticalPage })),
+)
+const MicroscopeWorkstation = lazy(() =>
+  import('../features/biology/MicroscopeWorkstation').then((module) => ({
+    default: module.MicroscopeWorkstation,
+  })),
+)
+const CircuitWorkstation = lazy(() =>
+  import('../features/physics/CircuitWorkstation').then((module) => ({
+    default: module.CircuitWorkstation,
+  })),
+)
+const AdaptivePrototypePage = lazy(() =>
+  import('../features/rendering-modes/AdaptivePrototypePage').then((module) => ({
+    default: module.AdaptivePrototypePage,
+  })),
+)
+
+function RouteFallback() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#071a33] text-sm font-medium text-cyan-100">
+      {t('common.loading')}
+    </div>
+  )
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const token = useSession((state) => state.token)
   const isGuest = useSession((state) => state.isGuest)
   if (!token && !isGuest) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+function RequireTeacher({ children }: { children: ReactNode }) {
+  const user = useSession((state) => state.user)
+  const token = useSession((state) => state.token)
+  if (!token) return <Navigate to="/login" replace />
+  if (user?.role !== 'teacher') return <Navigate to="/subjects" replace />
   return <>{children}</>
 }
 
@@ -117,7 +157,8 @@ export function App() {
   return (
     <ErrorBoundary>
       <OfflineNotice />
-      <Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
         <Route path="/login" element={hasSession ? <Navigate to="/subjects" replace /> : <AuthPage />} />
         <Route
           path="/subscribe"
@@ -131,6 +172,16 @@ export function App() {
             <RequireSchoolAdmin>
               <SchoolAdminPage />
             </RequireSchoolAdmin>
+          }
+        />
+        <Route
+          path="/teacher"
+          element={
+            <RequireAuth>
+              <RequireTeacher>
+                <TeacherPage />
+              </RequireTeacher>
+            </RequireAuth>
           }
         />
         <Route
@@ -148,13 +199,58 @@ export function App() {
           element={
             <RequireAuth>
               <RequireAccess>
-                <LabPage />
+                <LabGamePage />
+              </RequireAccess>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/hub"
+          element={<Navigate to="/subjects" replace />}
+        />
+        <Route
+          path="/workstations/biology-microscope"
+          element={
+            <RequireAuth>
+              <RequireAccess>
+                <MicroscopeWorkstation />
+              </RequireAccess>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/workstations/physics-circuit"
+          element={
+            <RequireAuth>
+              <RequireAccess>
+                <CircuitWorkstation />
+              </RequireAccess>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/practical/:id"
+          element={
+            <RequireAuth>
+              <RequireAccess>
+                <PracticalPage />
+              </RequireAccess>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/prototype"
+          element={
+            <RequireAuth>
+              <RequireAccess>
+                <AdaptivePrototypePage />
               </RequireAccess>
             </RequireAuth>
           }
         />
         <Route path="*" element={<Navigate to={hasSession ? '/subjects' : '/login'} replace />} />
       </Routes>
+      </Suspense>
     </ErrorBoundary>
   )
 }

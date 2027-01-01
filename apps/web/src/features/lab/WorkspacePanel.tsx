@@ -5,11 +5,13 @@ import type { ItemType, Subject } from '../../lib/types'
 import { useCatalog } from '../../store/catalog'
 import { useExperiment } from '../../store/experiment'
 import { useRenderMode } from '../../store/renderMode'
-import { CanvasBench } from './CanvasBench'
 import { ExperimentControls } from './ExperimentControls'
 import { LAB_ACCENTS } from './labTheme'
 import { hasCircuitItems } from './labUtils'
 
+// Konva (~90KB gz) is only needed once the 2D bench is shown; keep it out
+// of the first paint so login/subjects load fast on slow connections.
+const CanvasBench = lazy(() => import('./CanvasBench').then((module) => ({ default: module.CanvasBench })))
 const Bench3D = lazy(() => import('./Bench3D').then((module) => ({ default: module.Bench3D })))
 
 const EMPTY_TYPES: ItemType[] = []
@@ -42,7 +44,7 @@ const SUBJECT_ICONS: Record<Subject, string> = {
   biology: '🔬',
 }
 
-export function WorkspacePanel({ subject }: { subject: Subject }) {
+export function WorkspacePanel({ subject, immersive = false }: { subject: Subject; immersive?: boolean }) {
   const { t } = useTranslation()
   const items = useExperiment((state) => state.items)
   const connections = useExperiment((state) => state.connections)
@@ -60,7 +62,7 @@ export function WorkspacePanel({ subject }: { subject: Subject }) {
     [catalogTypes],
   )
   const circuitMode = subject === 'physics' && hasCircuitItems(items, typesById)
-  const use3d = subject !== 'physics' && mode === '3d' && !failed
+  const use3d = mode !== '2d' && !failed
   const accent = LAB_ACCENTS[subject]
 
   const title =
@@ -86,8 +88,8 @@ export function WorkspacePanel({ subject }: { subject: Subject }) {
         : t('workspace.biologyHint')
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
+    <section className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-white ${immersive ? 'rounded-none border-0 shadow-none' : 'rounded-2xl border border-slate-200 shadow-sm'}`}>
+      {!immersive && <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-sm ${accent.badge}`}>
             {SUBJECT_ICONS[subject]}
@@ -109,9 +111,9 @@ export function WorkspacePanel({ subject }: { subject: Subject }) {
             {use3d ? t('toolbar.mode3d') : t('toolbar.mode2d')}
           </span>
         </div>
-      </header>
+      </header>}
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-slate-50">
+      <div className={`relative min-h-0 flex-1 overflow-hidden ${immersive ? 'bg-[#122235]' : 'bg-slate-50'}`}>
         {use3d ? (
           <BenchErrorBoundary onError={handleError}>
             <Suspense
@@ -125,20 +127,32 @@ export function WorkspacePanel({ subject }: { subject: Subject }) {
             </Suspense>
           </BenchErrorBoundary>
         ) : (
-          <CanvasBench />
+          <Suspense
+            fallback={
+              <div className="grid h-full place-items-center text-sm text-slate-500">
+                {t('common.loading')}
+              </div>
+            }
+          >
+            <CanvasBench />
+          </Suspense>
         )}
 
         {use3d && (
-          <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-xs rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
-            <p className="text-xs font-bold text-slate-800">{t('workspace.title3d')}</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{t('workspace.hint3d')}</p>
+          <div className={`pointer-events-none absolute left-3 z-10 max-w-xs rounded-xl border px-3 py-2 shadow-lg backdrop-blur ${immersive ? 'top-16 border-white/20 bg-[#071a33]/75 text-white' : 'top-3 border-slate-200 bg-white/95'}`}>
+            <p className={`text-xs font-bold ${immersive ? 'text-white' : 'text-slate-800'}`}>{t('workspace.title3d')}</p>
+            <p className={`mt-0.5 text-[11px] leading-snug ${immersive ? 'text-slate-200' : 'text-slate-500'}`}>{t('workspace.hint3d')}</p>
           </div>
         )}
       </div>
 
-      <div className="shrink-0 border-t border-slate-200 bg-white p-2">
-        <ExperimentControls />
-      </div>
+      {!immersive && <div className="shrink-0 border-t border-slate-200 bg-white p-2"><ExperimentControls /></div>}
+      {immersive && subject !== 'physics' && <ExperimentControls />}
+      {immersive && subject === 'physics' && (
+        <div className="absolute bottom-4 left-1/2 z-20 w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border border-white/20 bg-[#071a33]/85 p-3 text-white shadow-xl backdrop-blur-md">
+          <ExperimentControls />
+        </div>
+      )}
     </section>
   )
 }

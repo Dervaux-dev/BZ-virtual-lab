@@ -1,13 +1,16 @@
-import { useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { LIQUID_COLORS, liquidLevelFromProps } from '@bz/core'
-import type { Item } from '@bz/core'
+import { PureComponent, useState, type ReactNode } from 'react'
+import { PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { LIQUID_COLORS, isEffervescent, liquidLevelFromProps } from '@bz/core'
+import type { Connection, Item } from '@bz/core'
 
 interface MobileBenchSceneProps {
   items: Item[]
+  connections: Connection[]
   selectedId: string | null
+  mode: '2d' | '3d'
   itemNames: Record<string, { icon: string; label: string }>
   onSelect(itemId: string): void
+  onMove(itemId: string, dx: number, dy: number): void
   emptyText: string
   hint: string
   rotateLeftLabel: string
@@ -21,11 +24,85 @@ const OBJECT_WIDTH = 66
 const OBJECT_HEIGHT = 86
 const VESSELS = new Set(['beaker', 'test-tube', 'flask'])
 
+function objectLeft(item: Item, boardWidth: number): number {
+  return Math.max(4, Math.min(boardWidth - OBJECT_WIDTH - 4, (item.position.x / 680) * boardWidth - OBJECT_WIDTH / 2))
+}
+
+function objectTop(item: Item): number {
+  return Math.max(4, Math.min(SCENE_HEIGHT - OBJECT_HEIGHT - 4, (item.position.y / 440) * SCENE_HEIGHT - OBJECT_HEIGHT / 2))
+}
+
+interface DraggableSceneObjectProps {
+  itemId: string
+  boardWidth: number
+  left: number
+  top: number
+  rotation: number
+  selected: boolean
+  label: string
+  onSelect(itemId: string): void
+  onMove(itemId: string, dx: number, dy: number): void
+  children: ReactNode
+}
+
+class DraggableSceneObject extends PureComponent<DraggableSceneObjectProps> {
+  private lastDelta = { x: 0, y: 0 }
+  private panResponder: ReturnType<typeof PanResponder.create>
+
+  constructor(props: DraggableSceneObjectProps) {
+    super(props)
+    this.panResponder = PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4,
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4,
+        onPanResponderGrant: () => {
+          this.lastDelta = { x: 0, y: 0 }
+          this.props.onSelect(this.props.itemId)
+        },
+        onPanResponderMove: (_, gesture) => {
+          const dx = gesture.dx - this.lastDelta.x
+          const dy = gesture.dy - this.lastDelta.y
+          this.lastDelta = { x: gesture.dx, y: gesture.dy }
+          this.props.onMove(
+            this.props.itemId,
+            dx * 680 / this.props.boardWidth,
+            dy * 440 / SCENE_HEIGHT,
+          )
+        },
+      })
+  }
+
+  render() {
+    const { itemId, left, top, rotation, selected, label, onSelect, children } = this.props
+    return (
+      <TouchableOpacity
+        {...this.panResponder.panHandlers}
+        style={[
+          styles.object,
+          { left, top, transform: [{ rotateZ: `${rotation}deg` }] },
+          selected && styles.selectedObject,
+        ]}
+        onPress={() => onSelect(itemId)}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected }}
+      >
+        {children}
+      </TouchableOpacity>
+    )
+  }
+}
+
 export function MobileBenchScene({
   items,
+  connections,
   selectedId,
+  mode,
   itemNames,
   onSelect,
+  onMove,
   emptyText,
   hint,
   rotateLeftLabel,
@@ -40,7 +117,7 @@ export function MobileBenchScene({
 
   return (
     <View style={styles.container} onLayout={(event) => setSceneWidth(event.nativeEvent.layout.width)}>
-      <View style={styles.controls}>
+      {mode === '3d' ? <View style={styles.controls}>
         <TouchableOpacity
           style={styles.control}
           onPress={() => setCameraRotation((angle) => angle - 15)}
@@ -74,20 +151,23 @@ export function MobileBenchScene({
         >
           <Text style={styles.controlText}>−</Text>
         </TouchableOpacity>
-      </View>
+      </View> : null}
 
       <View style={styles.viewport}>
         <View
           style={[
             styles.board,
+            mode === '2d' && styles.flatBoard,
             {
               width: boardWidth,
-              transform: [
-                { perspective: 900 },
-                { rotateX: '52deg' },
-                { rotateY: `${cameraRotation}deg` },
-                { scale: zoom },
-              ],
+              transform: mode === '3d'
+                ? [
+                    { perspective: 900 },
+                    { rotateX: '52deg' },
+                    { rotateY: `${cameraRotation}deg` },
+                    { scale: zoom },
+                  ]
+                : [],
             },
           ]}
         >
@@ -99,30 +179,49 @@ export function MobileBenchScene({
             <View style={[styles.gridLine, styles.gridVertical, { left: '50%' }]} />
             <View style={[styles.gridLine, styles.gridVertical, { left: '75%' }]} />
           </View>
+          {connections.map((connection) => {
+            const fromItem = items.find((item) => item.id === connection.from.itemId)
+            const toItem = items.find((item) => item.id === connection.to.itemId)
+            if (!fromItem || !toItem) return null
+            const from = { x: objectLeft(fromItem, boardWidth) + OBJECT_WIDTH / 2, y: objectTop(fromItem) + OBJECT_HEIGHT / 2 }
+            const to = { x: objectLeft(toItem, boardWidth) + OBJECT_WIDTH / 2, y: objectTop(toItem) + OBJECT_HEIGHT / 2 }
+            const dx = to.x - from.x
+            const dy = to.y - from.y
+            const length = Math.sqrt(dx * dx + dy * dy)
+            return (
+              <View
+                key={connection.id}
+                pointerEvents="none"
+                style={[
+                  styles.connectionLine,
+                  {
+                    left: (from.x + to.x - length) / 2,
+                    top: (from.y + to.y) / 2,
+                    width: length,
+                    transform: [{ rotateZ: `${Math.atan2(dy, dx)}rad` }],
+                  },
+                ]}
+              />
+            )
+          })}
           {items.map((item) => {
             const model = itemNames[item.typeId]
             const itemLabel = item.label.trim() || model?.label || item.typeId
-            const left = Math.max(
-              4,
-              Math.min(boardWidth - OBJECT_WIDTH - 4, (item.position.x / 680) * boardWidth - OBJECT_WIDTH / 2),
-            )
-            const top = Math.max(
-              4,
-              Math.min(SCENE_HEIGHT - OBJECT_HEIGHT - 4, (item.position.y / 440) * SCENE_HEIGHT - OBJECT_HEIGHT / 2),
-            )
+            const left = objectLeft(item, boardWidth)
+            const top = objectTop(item)
 
             return (
-              <TouchableOpacity
+              <DraggableSceneObject
                 key={item.id}
-                style={[
-                  styles.object,
-                  { left, top, transform: [{ rotateZ: `${item.rotation}deg` }] },
-                  item.id === selectedId && styles.selectedObject,
-                ]}
-                onPress={() => onSelect(item.id)}
-                accessibilityRole="button"
-                accessibilityLabel={itemLabel}
-                accessibilityState={{ selected: item.id === selectedId }}
+                itemId={item.id}
+                boardWidth={boardWidth}
+                left={left}
+                top={top}
+                rotation={item.rotation}
+                selected={item.id === selectedId}
+                label={itemLabel}
+                onSelect={onSelect}
+                onMove={onMove}
               >
                 <View style={styles.objectShadow} />
                 {VESSELS.has(item.typeId) ? (
@@ -145,6 +244,14 @@ export function MobileBenchScene({
                       ]}
                     />
                     <View style={styles.vesselRim} />
+                    {isEffervescent(item) ? (
+                      <View pointerEvents="none" style={styles.bubbles}>
+                        <View style={[styles.bubble, { left: '22%', bottom: '30%' }]} />
+                        <View style={[styles.bubble, styles.bubbleSmall, { left: '54%', bottom: '48%' }]} />
+                        <View style={[styles.bubble, styles.bubbleTiny, { left: '38%', bottom: '16%' }]} />
+                        <View style={[styles.bubble, styles.bubbleTiny, { left: '66%', bottom: '22%' }]} />
+                      </View>
+                    ) : null}
                   </View>
                 ) : (
                   <View style={styles.equipmentModel}>
@@ -159,7 +266,7 @@ export function MobileBenchScene({
                 <Text numberOfLines={1} style={styles.objectLabel}>
                   {itemLabel}
                 </Text>
-              </TouchableOpacity>
+              </DraggableSceneObject>
             )
           })}
           {items.length === 0 ? <Text style={styles.emptyText}>{emptyText}</Text> : null}
@@ -219,6 +326,21 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 8,
     elevation: 8,
+  },
+  flatBoard: {
+    height: SCENE_HEIGHT - 20,
+    borderRadius: 8,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  connectionLine: {
+    position: 'absolute',
+    height: 3,
+    borderRadius: 3,
+    backgroundColor: '#2563eb',
+    zIndex: 1,
   },
   boardGrid: {
     ...StyleSheet.absoluteFill,
@@ -315,6 +437,30 @@ const styles = StyleSheet.create({
   liquid: {
     width: '100%',
     opacity: 0.82,
+  },
+  bubbles: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  bubble: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+  },
+  bubbleSmall: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  bubbleTiny: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   equipmentModel: {
     width: 48,

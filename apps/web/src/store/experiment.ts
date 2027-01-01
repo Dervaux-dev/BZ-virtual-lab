@@ -46,7 +46,9 @@ interface ExperimentState {
   setSubject(subject: Subject): void
   setName(name: string): void
   newExperiment(subject: Subject): void
+  loadNeutralisationDemo(name: string): void
   loadExperiment(experiment: Experiment): void
+  loadDraft(draft: { subject: Subject; id: string | null; name: string; items: Item[]; connections: Connection[] }): void
   markSaved(experiment: Experiment): void
   addItem(type: ItemType, position: { x: number; y: number }): void
   moveItem(id: string, position: { x: number; y: number }): void
@@ -107,6 +109,27 @@ function colorKey(hex: string): string {
   return Object.keys(LIQUID_COLORS).find((key) => LIQUID_COLORS[key].toLowerCase() === hex.toLowerCase()) ?? 'clear'
 }
 
+function trimReagentAdditions(
+  additions: ReagentAddition[],
+  reagent: string,
+  amount: number,
+  phase: ReagentPhase,
+): ReagentAddition[] {
+  let remaining = amount
+  const result: ReagentAddition[] = []
+  for (const addition of additions) {
+    if (remaining <= 0 || addition.reagent !== reagent || addition.phase !== phase) {
+      result.push(addition)
+      continue
+    }
+    const taken = Math.min(addition.amount, remaining)
+    remaining -= taken
+    const left = addition.amount - taken
+    if (left > 1e-9) result.push({ ...addition, amount: left })
+  }
+  return result
+}
+
 function createId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
   return `item-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`
@@ -142,9 +165,9 @@ export const useExperiment = create<ExperimentState>((set, get) => {
   }
 
   const completePour = (actionId: string): void => {
-    clearPourTimer()
     const action = get().pour
     if (!action || action.id !== actionId) return
+    clearPourTimer()
 
     set((state) => ({
       pour: null,
@@ -174,6 +197,10 @@ export const useExperiment = create<ExperimentState>((set, get) => {
         }
         if (item.id === action.sourceId && item.id !== action.targetId) {
           const props: Record<string, unknown> = { ...item.props }
+          const additions = Array.isArray(props.reagentAdditions)
+            ? (props.reagentAdditions as ReagentAddition[])
+            : []
+          props.reagentAdditions = trimReagentAdditions(additions, action.reagent, action.amount, action.phase)
           if (action.phase === 'liquid') {
             const capacity = numberProp(props, 'capacity', 250)
             const volume = Math.max(0, numberProp(props, 'volume', 0) - action.amount)
@@ -239,6 +266,60 @@ export const useExperiment = create<ExperimentState>((set, get) => {
       })
     },
 
+    loadNeutralisationDemo(name) {
+      clearRunTimer()
+      clearPourTimer()
+      const acidId = createId()
+      const baseId = createId()
+      set({
+        id: null,
+        name,
+        subject: 'chemistry',
+        items: [
+          {
+            id: acidId,
+            typeId: 'beaker',
+            label: 'Hydrochloric acid',
+            position: { x: 180, y: 210 },
+            rotation: 0,
+            props: {
+              capacity: 250,
+              contents: 'hydrochloric-acid',
+              volume: 50,
+              liquidLevel: 20,
+              liquidColor: 'red',
+              reagentAdditions: [{ reagent: 'hydrochloric-acid', amount: 50, phase: 'liquid' }],
+            },
+          },
+          {
+            id: baseId,
+            typeId: 'beaker',
+            label: 'Sodium hydroxide',
+            position: { x: 440, y: 210 },
+            rotation: 0,
+            props: {
+              capacity: 250,
+              contents: 'sodium-hydroxide',
+              volume: 50,
+              liquidLevel: 20,
+              liquidColor: 'purple',
+              reagentAdditions: [{ reagent: 'sodium-hydroxide', amount: 50, phase: 'liquid' }],
+            },
+          },
+        ],
+        connections: [],
+        selectedId: acidId,
+        zoom: 1,
+        results: null,
+        pendingResult: null,
+        runState: 'ready',
+        runProgress: 0,
+        simulationSpeed: 1,
+        pour: null,
+        lastAddition: null,
+      })
+    },
+
     loadExperiment(experiment) {
       clearRunTimer()
       clearPourTimer()
@@ -248,6 +329,26 @@ export const useExperiment = create<ExperimentState>((set, get) => {
         subject: experiment.subject,
         items: experiment.items,
         connections: experiment.connections,
+        selectedId: null,
+        zoom: 1,
+        results: null,
+        pendingResult: null,
+        runState: 'ready',
+        runProgress: 0,
+        pour: null,
+        lastAddition: null,
+      })
+    },
+
+    loadDraft(draft) {
+      clearRunTimer()
+      clearPourTimer()
+      set({
+        id: draft.id,
+        name: draft.name,
+        subject: draft.subject,
+        items: draft.items,
+        connections: draft.connections,
         selectedId: null,
         zoom: 1,
         results: null,

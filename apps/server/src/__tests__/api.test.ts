@@ -122,7 +122,10 @@ describe('auth', () => {
   })
 
   it('grants access for active school codes and rejects invalid ones', async () => {
-    const schoolCode = await getStore().schoolCodes.create('Kigali School', 'KGL-STUDENT-CODE')
+    const schoolCode = await getStore().schoolCodes.create(
+      'Kigali School',
+      `KGL-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+    )
     const registered = await request(app).post('/api/auth/register').send({
       name: 'School Student',
       email: uniqueEmail(),

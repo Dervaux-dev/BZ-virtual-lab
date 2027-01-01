@@ -29,6 +29,7 @@ export default function RootLayout() {
         <Stack.Screen name="lab/[subject]" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="periodic" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
       </Stack>
     </SafeAreaProvider>
   )

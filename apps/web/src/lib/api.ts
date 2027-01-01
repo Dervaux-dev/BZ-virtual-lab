@@ -116,6 +116,90 @@ export interface SchoolAccessCode {
   createdAt: string
 }
 
+export interface TeacherAccount {
+  id: string
+  name: string
+  email: string
+  role: 'teacher'
+  subjects: Subject[]
+  schoolName?: string
+  createdAt: string
+}
+
+export type FeedbackStatus = 'open' | 'corrected' | 'dismissed'
+
+export interface Feedback {
+  id: string
+  userId: string
+  message: string
+  rating: number
+  status: FeedbackStatus
+  createdAt: string
+  correctedAt: string | null
+}
+
+export interface StudentAccount {
+  id: string
+  name: string
+  email: string
+  role: 'student'
+  subjects: Subject[]
+  schoolName?: string
+  createdAt: string
+}
+
+export interface TeachingClass {
+  id: string
+  schoolName: string
+  name: string
+  subject: Subject
+  teacherId: string
+  teacherName: string
+  joinCode: string
+  createdAt: string
+}
+
+export interface ClassMemberProgress {
+  studentId: string
+  studentName: string
+  studentEmail: string
+  joinedAt: string
+  labRuns: number
+  lastActiveAt: string | null
+}
+
+export interface ClassAssignment {
+  id: string
+  classId: string
+  teacherId: string
+  title: string
+  instructions: string
+  subject: Subject
+  dueAt: string | null
+  createdAt: string
+}
+
+export interface AssignmentSubmission {
+  assignmentId: string
+  studentId: string
+  submittedAt: string
+  note: string
+}
+
+export interface ClassDetail {
+  class: TeachingClass
+  members: ClassMemberProgress[]
+  assignments: ClassAssignment[]
+  submissions: AssignmentSubmission[]
+}
+
+export interface StudentAssignment extends ClassAssignment {
+  className: string
+  teacherName: string
+  submittedAt: string | null
+  note: string | null
+}
+
 export const api = {
   register(input: {
     name: string
@@ -170,6 +254,94 @@ export const api = {
       `/billing/admin/school-codes/${encodeURIComponent(id)}/deactivate`,
       { method: 'POST' },
     )
+  },
+
+  listTeachers(): Promise<TeacherAccount[]> {
+    return request<TeacherAccount[]>('/auth/teachers')
+  },
+
+  createTeacher(input: {
+    name: string
+    email: string
+    password: string
+    subjects: Subject[]
+  }): Promise<{ user: TeacherAccount }> {
+    return request<{ user: TeacherAccount }>('/auth/teacher', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  createFeedback(input: { message: string; rating: number }): Promise<Feedback> {
+    return request<Feedback>('/feedback', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  listFeedback(): Promise<Feedback[]> {
+    return request<Feedback[]>('/feedback')
+  },
+
+  updateFeedbackStatus(id: string, status: FeedbackStatus): Promise<Feedback> {
+    return request<Feedback>(`/feedback/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+
+  listClasses(): Promise<TeachingClass[]> {
+    return request<TeachingClass[]>('/classes')
+  },
+
+  createClass(input: { name: string; subject: Subject }): Promise<TeachingClass> {
+    return request<TeachingClass>('/classes', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  listSchoolStudents(): Promise<StudentAccount[]> {
+    return request<StudentAccount[]>('/classes/students')
+  },
+
+  addStudentToClass(classId: string, studentId: string): Promise<ClassDetail> {
+    return request<ClassDetail>(`/classes/${encodeURIComponent(classId)}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ studentId }),
+    })
+  },
+
+  getClassDetail(id: string): Promise<ClassDetail> {
+    return request<ClassDetail>(`/classes/${encodeURIComponent(id)}`)
+  },
+
+  createAssignment(
+    classId: string,
+    input: { title: string; instructions: string; subject?: Subject; dueAt?: string | null },
+  ): Promise<ClassAssignment> {
+    return request<ClassAssignment>(`/classes/${encodeURIComponent(classId)}/assignments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  listAssignments(): Promise<StudentAssignment[]> {
+    return request<StudentAssignment[]>('/assignments')
+  },
+
+  submitAssignment(id: string, note: string): Promise<AssignmentSubmission> {
+    return request<AssignmentSubmission>(`/assignments/${encodeURIComponent(id)}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    })
+  },
+
+  recordLabRun(input: { subject: Subject; experimentName: string }): Promise<{ id: string }> {
+    return request<{ id: string }>('/activity/runs', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
   },
 
   createMonthlyPayment(input: {
