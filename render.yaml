@@ -7,7 +7,7 @@ services:
     branch: delvo
     autoDeploy: true
     rootDir: .
-    buildCommand: npm ci && npm run build --workspace=bz-virtual-lab-backend
+    buildCommand: NODE_ENV=development npm ci --include=dev && npm run build --workspace=bz-virtual-lab-backend
     startCommand: npm run start --workspace=bz-virtual-lab-backend
     healthCheckPath: /api/health
     envVars:
