@@ -79,10 +79,13 @@ function endpointNode(itemId: string, portId: string): string {
 function solveDcCircuit(experiment: Experiment): {
   voltages: Map<string, number>
   currents: Map<string, number>
+  portVoltage: (itemId: string, portId: string) => number
   equivalentResistance: number | null
   openCircuit: boolean
   shortCircuit: boolean
   sourceCount: number
+  supplyCurrentA: number
+  sourceVoltageV: number
 } {
   const parents = new Map<string, string>()
   const find = (node: string): string => {
@@ -100,12 +103,24 @@ function solveDcCircuit(experiment: Experiment): {
   for (const connection of experiment.connections as Connection[]) {
     union(endpointNode(connection.from.itemId, connection.from.portId), endpointNode(connection.to.itemId, connection.to.portId))
   }
+  // A closed switch is an ideal conductor: merge its two terminals into one
+  // node instead of giving it an arbitrary series resistance.
+  for (const item of experiment.items) {
+    if (item.typeId === 'switch' && item.props.closed === true) {
+      union(endpointNode(item.id, 'left'), endpointNode(item.id, 'right'))
+    }
+  }
 
   const sources = experiment.items.filter((item) => item.typeId === 'battery' || item.typeId === 'dc-supply')
   const netNodes = new Set<string>()
   for (const connection of experiment.connections as Connection[]) {
     netNodes.add(find(endpointNode(connection.from.itemId, connection.from.portId)))
     netNodes.add(find(endpointNode(connection.to.itemId, connection.to.portId)))
+  }
+  for (const item of experiment.items) {
+    if (item.typeId === 'switch' && item.props.closed === true) {
+      netNodes.add(find(endpointNode(item.id, 'left')))
+    }
   }
   for (const source of sources) {
     netNodes.add(find(endpointNode(source.id, '+')))
@@ -114,7 +129,17 @@ function solveDcCircuit(experiment: Experiment): {
 
   const battery = sources.find((item) => item.props.enabled !== false)
   if (!battery || !battery.id) {
-    return { voltages: new Map(), currents: new Map(), equivalentResistance: null, openCircuit: true, shortCircuit: false, sourceCount: 0 }
+    return {
+      voltages: new Map(),
+      currents: new Map(),
+      portVoltage: () => 0,
+      equivalentResistance: null,
+      openCircuit: true,
+      shortCircuit: false,
+      sourceCount: 0,
+      supplyCurrentA: 0,
+      sourceVoltageV: 0,
+    }
   }
 
   const negativeNet = find(endpointNode(battery.id, '-'))
@@ -122,7 +147,17 @@ function solveDcCircuit(experiment: Experiment): {
   const nodeIndex = new Map(nodeList.map((node, index) => [node, index]))
   const size = nodeList.length + sources.filter((item) => item.props.enabled !== false).length
   if (size === 0) {
-    return { voltages: new Map(), currents: new Map(), equivalentResistance: null, openCircuit: true, shortCircuit: false, sourceCount: 0 }
+    return {
+      voltages: new Map(),
+      currents: new Map(),
+      portVoltage: () => 0,
+      equivalentResistance: null,
+      openCircuit: true,
+      shortCircuit: false,
+      sourceCount: 0,
+      supplyCurrentA: 0,
+      sourceVoltageV: 0,
+    }
   }
 
   const matrix = Array.from({ length: size }, () => Array(size).fill(0))
@@ -131,8 +166,7 @@ function solveDcCircuit(experiment: Experiment): {
   let shortCircuit = false
 
   for (const item of experiment.items) {
-    if (item.typeId === 'battery' || item.typeId === 'dc-supply') continue
-    if (item.typeId === 'switch' && item.props.closed !== true) continue
+    if (item.typeId === 'battery' || item.typeId === 'dc-supply' || item.typeId === 'switch') continue
 
     let resistance = 1
     if (item.typeId === 'resistor' || item.typeId === 'bulb') {
@@ -182,12 +216,24 @@ function solveDcCircuit(experiment: Experiment): {
 
   const solution = solveLinear(matrix, rhs)
   if (!solution) {
-    return { voltages: new Map(), currents, equivalentResistance: null, openCircuit: true, shortCircuit, sourceCount: sources.length }
+    return {
+      voltages: new Map(),
+      currents,
+      portVoltage: () => 0,
+      equivalentResistance: null,
+      openCircuit: true,
+      shortCircuit,
+      sourceCount: sources.length,
+      supplyCurrentA: 0,
+      sourceVoltageV: 0,
+    }
   }
 
   const voltages = new Map<string, number>()
   for (const [node, index] of nodeIndex) voltages.set(node, solution[index])
   voltages.set(negativeNet, 0)
+  const portVoltage = (itemId: string, portId: string): number =>
+    voltages.get(find(endpointNode(itemId, portId))) ?? 0
 
   for (const item of experiment.items) {
     if (item.typeId === 'resistor' || item.typeId === 'bulb' || item.typeId === 'ammeter') {
@@ -200,6 +246,14 @@ function solveDcCircuit(experiment: Experiment): {
           ? numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
           : numberProp(item, 'internalResistance', 0.01)
       currents.set(item.id, resistance > 0 ? (va - vb) / resistance : 0)
+    } else if (item.typeId === 'voltmeter') {
+      // A voltmeter is a very high resistance in parallel with what it
+      // measures, so its small current follows the same V = I * R rule.
+      const resistance = numberProp(item, 'internalResistance', 1000000)
+      currents.set(
+        item.id,
+        resistance > 0 ? (portVoltage(item.id, 'left') - portVoltage(item.id, 'right')) / resistance : 0,
+      )
     }
   }
 
@@ -238,13 +292,89 @@ function solveDcCircuit(experiment: Experiment): {
     return sum
   }, 0)
 
+  const sourceVoltageV = numberProp(battery, 'voltage', 9)
+  // Supply current from energy conservation: for a single ideal source the
+  // power delivered equals the power dissipated in every resistive branch.
+  let totalPowerW = 0
+  for (const item of experiment.items) {
+    const current = currents.get(item.id)
+    if (current === undefined) continue
+    let resistance = 0
+    if (item.typeId === 'resistor' || item.typeId === 'bulb') {
+      resistance = numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+    } else if (item.typeId === 'ammeter') {
+      resistance = numberProp(item, 'internalResistance', 0.01)
+    } else if (item.typeId === 'voltmeter') {
+      resistance = numberProp(item, 'internalResistance', 1000000)
+    }
+    totalPowerW += current * current * Math.max(0, resistance)
+  }
+  const supplyCurrentA = sourceVoltageV > 0 ? totalPowerW / sourceVoltageV : 0
+
   return {
     voltages,
     currents,
+    portVoltage,
     equivalentResistance: totalResistance > 0 ? totalResistance : null,
     openCircuit,
     shortCircuit,
     sourceCount: sources.filter((item) => item.props.enabled !== false).length,
+    supplyCurrentA,
+    sourceVoltageV,
+  }
+}
+
+export interface DcComponentReading {
+  /** Signed current, positive from the item's left terminal to its right. */
+  currentA: number
+  voltageV: number
+  powerW: number
+}
+
+export interface DcCircuitAnalysis {
+  readings: Record<string, DcComponentReading>
+  /** Current delivered by the (single) ideal source, from power balance. */
+  supplyCurrentA: number
+  supplyVoltageV: number
+  /** Effective resistance seen by the source, or null when no current flows. */
+  equivalentResistance: number | null
+  openCircuit: boolean
+  shortCircuit: boolean
+  sourceCount: number
+}
+
+/**
+ * Structured companion to the DC part of the physics engine. It runs exactly
+ * the same modified-nodal-analysis solver and exposes per-component current,
+ * voltage and power so 3D workstations can drive their visuals from the same
+ * numbers the simulation reports.
+ */
+export function analyzeDcCircuit(experiment: Experiment): DcCircuitAnalysis {
+  const dc = solveDcCircuit(experiment)
+  const readings: Record<string, DcComponentReading> = {}
+  for (const item of experiment.items) {
+    if (item.typeId === 'battery' || item.typeId === 'dc-supply' || item.typeId === 'switch') continue
+    let resistance = 1
+    if (item.typeId === 'resistor' || item.typeId === 'bulb') {
+      resistance = numberProp(item, 'resistance', item.typeId === 'bulb' ? 240 : 100)
+    } else if (item.typeId === 'ammeter') {
+      resistance = numberProp(item, 'internalResistance', 0.01)
+    } else if (item.typeId === 'voltmeter') {
+      resistance = numberProp(item, 'internalResistance', 1000000)
+    }
+    const currentA = dc.currents.get(item.id) ?? 0
+    const voltageV = currentA * resistance
+    readings[item.id] = { currentA, voltageV, powerW: voltageV * currentA }
+  }
+  const noCurrent = dc.openCircuit || dc.sourceCount === 0 || dc.shortCircuit || dc.supplyCurrentA <= 1e-12
+  return {
+    readings,
+    supplyCurrentA: noCurrent ? 0 : dc.supplyCurrentA,
+    supplyVoltageV: dc.sourceVoltageV,
+    equivalentResistance: noCurrent || dc.sourceVoltageV <= 0 ? null : dc.sourceVoltageV / dc.supplyCurrentA,
+    openCircuit: dc.openCircuit,
+    shortCircuit: dc.shortCircuit,
+    sourceCount: dc.sourceCount,
   }
 }
 
@@ -381,19 +511,18 @@ export const physicsEngine: SimulationEngine = {
           readings.push({ label: `${name} voltage`, value: voltageDrop.toFixed(2), unit: 'V' })
           readings.push({ label: `${name} power`, value: power.toFixed(3), unit: 'W' })
         }
-        if (dc.equivalentResistance !== null) {
-          readings.push({ label: 'Equivalent resistance', value: dc.equivalentResistance.toFixed(2), unit: 'Ω' })
+        const analysis = analyzeDcCircuit(experiment)
+        if (analysis.equivalentResistance !== null) {
+          readings.push({ label: 'Equivalent resistance', value: analysis.equivalentResistance.toFixed(2), unit: 'Ω' })
         }
-        const source = experiment.items.find((item) => item.typeId === 'battery' || item.typeId === 'dc-supply')
-        const voltage = source ? numberProp(source, 'voltage', 9) : 0
+        if (analysis.supplyCurrentA > 0) {
+          readings.push({ label: 'Supply current', value: (analysis.supplyCurrentA * 1000).toFixed(2), unit: 'mA' })
+        }
         const loadCurrents = Array.from(dc.currents.values()).reduce((sum, value) => sum + Math.abs(value), 0)
-        if (dc.equivalentResistance !== null && dc.equivalentResistance > 0) {
-          readings.push({ label: 'Supply current', value: ((voltage / dc.equivalentResistance) * 1000).toFixed(2), unit: 'mA' })
-        }
         log.push({
           at: at(),
           level: 'info',
-          message: `DC circuit solved with MNA. Total displayed component current is ${(loadCurrents * 1000).toFixed(2)} mA.`,
+          message: `DC circuit solved with MNA. Supply current is ${(analysis.supplyCurrentA * 1000).toFixed(2)} mA (total branch current ${(loadCurrents * 1000).toFixed(2)} mA).`,
         })
       }
     }

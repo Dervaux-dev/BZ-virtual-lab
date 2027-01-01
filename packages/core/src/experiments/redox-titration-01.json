@@ -1,0 +1,48 @@
+{
+  "experimentId": "redox-titration-01",
+  "subject": "chemistry",
+  "items": [
+    {
+      "id": "b1",
+      "typeId": "beaker",
+      "label": "Beaker A",
+      "position": { "x": 0, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 250,
+        "contents": "hydrochloric-acid",
+        "volume": 50,
+        "liquidLevel": 20,
+        "liquidColor": "clear"
+      }
+    },
+    {
+      "id": "b2",
+      "typeId": "beaker",
+      "label": "Beaker B",
+      "position": { "x": 120, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 250,
+        "contents": "sodium-hydroxide",
+        "volume": 50,
+        "liquidLevel": 20,
+        "liquidColor": "clear"
+      }
+    },
+    {
+      "id": "ind",
+      "typeId": "phenolphthalein",
+      "label": "Indicator",
+      "position": { "x": 240, "y": 0 },
+      "rotation": 0,
+      "props": {
+        "capacity": 100,
+        "contents": "phenolphthalein",
+        "volume": 20,
+        "liquidLevel": 30,
+        "liquidColor": "#f0e68c"
+      }
+    }
+  ]
+}

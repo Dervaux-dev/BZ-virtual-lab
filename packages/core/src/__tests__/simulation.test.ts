@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Experiment } from '../types'
-import { runSimulation } from '../simulation'
+import { isEffervescent, runSimulation } from '../simulation'
 
 describe('Simulation engines integration', () => {
   it('handles empty experiment gracefully with error log', () => {
@@ -176,6 +176,43 @@ describe('Simulation engines integration', () => {
 
     const result = runSimulation(chemExp)
     expect(result.log.some((entry) => entry.message.includes('Effervescence observed'))).toBe(false)
+  })
+
+  it('flags only the fizzing bicarbonate-acid mixture as effervescent', () => {
+    const vessel = (props: Record<string, unknown>) => ({
+      id: 'b1',
+      typeId: 'beaker',
+      label: 'Beaker',
+      position: { x: 0, y: 0 },
+      rotation: 0,
+      props,
+    })
+
+    expect(
+      isEffervescent(
+        vessel({
+          reagentAdditions: [
+            { reagent: 'hydrochloric-acid', amount: 50, phase: 'liquid' },
+            { reagent: 'sodium-bicarbonate', amount: 8, phase: 'solid' },
+          ],
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      isEffervescent(
+        vessel({ reagentAdditions: [{ reagent: 'sodium-bicarbonate', amount: 8, phase: 'solid' }] }),
+      ),
+    ).toBe(false)
+    expect(
+      isEffervescent(
+        vessel({
+          reagentAdditions: [
+            { reagent: 'hydrochloric-acid', amount: 50, phase: 'liquid' },
+            { reagent: 'sodium-chloride', amount: 8, phase: 'solid' },
+          ],
+        }),
+      ),
+    ).toBe(false)
   })
 
   it('runs physics simulation with pendulum and Ohm law circuit', () => {

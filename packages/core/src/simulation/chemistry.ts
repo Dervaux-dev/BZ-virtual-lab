@@ -47,6 +47,21 @@ export function reagentAdditions(item: Item): ReagentAddition[] {
   })
 }
 
+/**
+ * True when a vessel holds the classic baking-soda + acid mixture, which
+ * fizzes ("bursts") as the solid dissolves and gives off carbon dioxide.
+ */
+export function isEffervescent(item: Item): boolean {
+  const additions = reagentAdditions(item)
+  const bicarbonate = additions.some(
+    (addition) => addition.reagent === 'sodium-bicarbonate' && addition.phase === 'solid',
+  )
+  const acid = additions.some(
+    (addition) => addition.phase === 'liquid' && REAGENTS[addition.reagent]?.kind === 'acid',
+  )
+  return bicarbonate && acid
+}
+
 function numberProp(item: Item, key: string, fallback: number): number {
   const value = item.props[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -173,12 +188,9 @@ export const chemistryEngine: SimulationEngine = {
 
       reagentVessels += 1
       const liquids = added.filter((entry) => entry.addition.phase === 'liquid')
-      const solids = added.filter((entry) => entry.addition.phase === 'solid')
       const volume = liquids.reduce((total, entry) => total + entry.addition.amount, 0)
 
-      const bicarbonateAdded = solids.some((entry) => entry.addition.reagent === 'sodium-bicarbonate')
-      const acidPresent = liquids.some((entry) => entry.info.kind === 'acid')
-      if (bicarbonateAdded && acidPresent) {
+      if (isEffervescent(vessel)) {
         log.push({
           at: at(),
           level: 'info',

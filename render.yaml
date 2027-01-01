@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: bz-virtual-lab-api
+    runtime: node
+    region: frankfurt
+    plan: free
+    branch: delvo
+    autoDeploy: true
+    rootDir: .
+    buildCommand: npm ci && npm run build --workspace=bz-virtual-lab-backend
+    startCommand: npm run start --workspace=bz-virtual-lab-backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CORS_ORIGIN
+        value: https://bz-virtual-lab.vercel.app,https://bz-virtual-lab-digital-arts.vercel.app
+      - key: STORAGE
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SCHOOL_ADMIN_API_KEY
+        sync: false
